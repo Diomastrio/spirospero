@@ -244,6 +244,14 @@ export default function Navbar() {
               {isAdmin ? "Dashboard" : "Publish"}
             </Link>
           )}
+          {user?.role === "superuser" && (
+            <Link
+              to="/superuser"
+              className={`text-primary hover:opacity-80 ${isActive("/superuser")}`}
+            >
+              Superuser
+            </Link>
+          )}
           {isAdmin && (
             <Link
               to="/import-doc"
@@ -370,6 +378,15 @@ export default function Navbar() {
                 )}`}
               >
                 {isAdmin ? "Dashboard" : "Publish"}
+              </Link>
+            )}
+            {user?.role === "superuser" && (
+              <Link
+                to="/superuser"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-primary hover:opacity-80 ${isActive("/superuser")}`}
+              >
+                Superuser
               </Link>
             )}
             <div className="flex items-center space-x-4 pt-2 border-t border-gray-700">

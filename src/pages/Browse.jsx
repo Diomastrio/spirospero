@@ -71,12 +71,16 @@ function Browse() {
   const sortedNovels = filteredNovels ? [...filteredNovels] : [];
   if (sortOrder === "oldest") {
     sortedNovels.sort(
-      (a, b) => new Date(a.updated_at) - new Date(b.updated_at),
+      (a, b) =>
+        new Date(a.updated_at || a._creationTime) -
+        new Date(b.updated_at || b._creationTime),
     );
   } else {
     // Default to latest (newest first)
     sortedNovels.sort(
-      (a, b) => new Date(b.updated_at) - new Date(a.updated_at),
+      (a, b) =>
+        new Date(b.updated_at || b._creationTime) -
+        new Date(a.updated_at || a._creationTime),
     );
   }
 
@@ -175,8 +179,8 @@ function Browse() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
             {sortedNovels.map((novel) => (
               <Link
-                to={`/novel/${novel.id}`}
-                key={novel.id}
+                to={`/novel/${novel._id}`}
+                key={novel._id}
                 className="group bg-base-200 border border-base-300 rounded-lg overflow-hidden hover:border-primary hover:shadow-md transition-all duration-300 flex flex-col h-full"
               >
                 <div className="h-40 overflow-hidden relative">
@@ -204,7 +208,7 @@ function Browse() {
                     <h3 className="text-sm font-bold group-hover:text-primary transition-colors line-clamp-1">
                       {novel.title}
                     </h3>
-                    <BookmarkButton novelId={novel.id} size={14} />
+                    <BookmarkButton novelId={novel._id} size={14} />
                   </div>
                   <p className="text-xs opacity-75 line-clamp-2 mb-1 flex-grow">
                     {novel.description}

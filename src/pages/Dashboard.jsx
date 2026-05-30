@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Book, Edit, Trash2, Plus, Loader, BookCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useConvex } from "convex/react";
+import { api } from "../../convex/_generated/api";
 import {
   useUserNovels,
   useDeleteNovel,
@@ -23,7 +25,11 @@ const NovelNestDashboard = () => {
   // Calculate word counts when novels data changes
   useEffect(() => {
     async function calculateWordCounts() {
-      if (!novels) return;
+      if (!novels || novels.length === 0) {
+        setWordCounts({});
+        setTotalChapters(0);
+        return;
+      }
 
       let novelWordCounts = {};
       let chapterCount = 0;
@@ -85,8 +91,8 @@ const NovelNestDashboard = () => {
     }
   };
 
-  const handlePublishNovel = (id) => {
-    publishNovel(id);
+  const handlePublishNovel = (id, published) => {
+    publishNovel({ id, published });
   };
 
   return (
@@ -170,9 +176,12 @@ const NovelNestDashboard = () => {
                         <h3 className="text-xl font-medium">{novel.title}</h3>
                         <p className="text-gray-400 text-sm">
                           {novel.status} • Updated{" "}
-                          {formatDistanceToNow(new Date(novel.updated_at), {
-                            addSuffix: true,
-                          })}
+                          {formatDistanceToNow(
+                            new Date(novel.updated_at || novel._creationTime),
+                            {
+                              addSuffix: true,
+                            },
+                          )}
                         </p>
                       </div>
                     </div>
@@ -194,7 +203,9 @@ const NovelNestDashboard = () => {
                       <button
                         className="flex items-center px-3 py-1.5 rounded hover:bg-gray-800 text-sm"
                         disabled={isPublishing}
-                        onClick={() => handlePublishNovel(novel._id)}
+                        onClick={() =>
+                          handlePublishNovel(novel._id, !novel.published)
+                        }
                       >
                         <BookCheck className="mr-1" size={16} />
                         {novel.published ? "Unpublish" : "Publish"}

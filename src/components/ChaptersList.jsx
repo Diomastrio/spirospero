@@ -14,7 +14,7 @@ const ChaptersList = () => {
   const handleDeleteChapter = (chapterId) => {
     if (
       confirm(
-        "Are you sure you want to delete this chapter? This action cannot be undone."
+        "Are you sure you want to delete this chapter? This action cannot be undone.",
       )
     ) {
       deleteChapter(chapterId, novelId);
@@ -91,9 +91,12 @@ const ChaptersList = () => {
                     </h3>
                     <p className="text-sm opacity-70">
                       Updated{" "}
-                      {formatDistanceToNow(new Date(chapter.updated_at), {
-                        addSuffix: true,
-                      })}
+                      {formatDistanceToNow(
+                        new Date(chapter.updated_at || chapter._creationTime),
+                        {
+                          addSuffix: true,
+                        },
+                      )}
                     </p>
                   </div>
                   <div className="flex space-x-2">

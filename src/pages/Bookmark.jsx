@@ -37,8 +37,8 @@ function Bookmarks() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {bookmarkedNovels.map((novel) => (
               <Link
-                to={`/novel/${novel.id}`}
-                key={novel.id}
+                to={`/novel/${novel._id}`}
+                key={novel._id}
                 className="group border border-gray-700 rounded-xl overflow-hidden hover:border-primary transition-all duration-300 flex flex-col"
               >
                 <div className="h-64 overflow-hidden bg-gray-800">

@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 export function useCreateNovel() {
   const navigate = useNavigate();
   const create = useMutation(api.novels.create);
-  
+
   const createNovel = async (data) => {
     try {
       const result = await create(data);
@@ -23,7 +23,7 @@ export function useCreateNovel() {
 
 export function useUserNovels() {
   const data = useQuery(api.novels.getByAuthor);
-  return { novels: data || [], isLoading: data === undefined };
+  return { novels: data, isLoading: data === undefined };
 }
 
 export function useNovel(id) {
@@ -72,7 +72,9 @@ export function usePublishNovel() {
   const publishNovel = async ({ id, published }) => {
     try {
       const result = await publish({ id, published });
-      toast.success(`Novel ${published ? "published" : "unpublished"} successfully!`);
+      toast.success(
+        `Novel ${published ? "published" : "unpublished"} successfully!`,
+      );
       navigate("/dashboard");
       return result;
     } catch (err) {

@@ -86,14 +86,14 @@ function NovelDetail() {
 
             <div className="mt-4 flex gap-2 justify-center">
               <BookmarkButton
-                novelId={novel.id}
+                novelId={novel._id}
                 size={20}
                 className="btn hover:shadow-primary btn-sm flex-1 justify-center "
               />
 
               {chapters && chapters.length > 0 && (
                 <Link
-                  to={`/novel/${novel.id}/chapter/${chapters[0].id}`}
+                  to={`/novel/${novel._id}/chapter/${chapters[0]._id}`}
                   className="btn btn-primary btn-sm flex-1"
                 >
                   Start Reading
@@ -121,9 +121,12 @@ function NovelDetail() {
                 <Calendar size={16} className="mr-1 opacity-70" />
                 <span>
                   Updated{" "}
-                  {formatDistanceToNow(new Date(novel.updated_at), {
-                    addSuffix: true,
-                  })}
+                  {formatDistanceToNow(
+                    new Date(novel.updated_at || novel._creationTime),
+                    {
+                      addSuffix: true,
+                    },
+                  )}
                 </span>
               </div>
             </div>
@@ -147,7 +150,7 @@ function NovelDetail() {
                 </div>
 
                 {/* Add the rating component */}
-                <RatingStars novelId={novel.id} />
+                <RatingStars novelId={novel._id} />
               </div>
             )}
 
@@ -176,8 +179,8 @@ function NovelDetail() {
                 <div className="space-y-2 max-h-96 overflow-y-auto pr-2">
                   {chapters.map((chapter) => (
                     <Link
-                      key={chapter.id}
-                      to={`/novel/${novel.id}/chapter/${chapter.id}`}
+                      key={chapter._id}
+                      to={`/novel/${novel._id}/chapter/${chapter._id}`}
                       className="flex items-center p-3 rounded-lg hover:bg-base-300 transition-colors"
                     >
                       <span className="font-medium">

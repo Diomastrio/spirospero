@@ -17,12 +17,14 @@ import ChapterForm from "./components/ChapterForm";
 import { Toaster } from "react-hot-toast";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ProtectedAdminRoute from "./components/ProtectedAdminRoute";
+import ProtectedSuperuserRoute from "./components/ProtectedSuperuserRoute";
 import Bookmarks from "./pages/Bookmark";
 import NovelDetail from "./pages/NovelDetail";
 import ChapterView from "./pages/ChapterView";
 import ImportDoc from "./pages/ImportDoc";
 import AuthCallback from "./pages/AuthCallback";
 import About from "./pages/About";
+import SuperuserDashboard from "./pages/SuperuserDashboard";
 
 function App() {
   const { theme } = useThemeStore();
@@ -71,6 +73,11 @@ function App() {
           />
           <Route path="/dashboard" element={<NovelNestDashboard />} />
           {/* Add other admin-only routes here */}
+        </Route>
+
+        {/* Superuser-only routes */}
+        <Route element={<ProtectedSuperuserRoute />}>
+          <Route path="/superuser" element={<SuperuserDashboard />} />
         </Route>
       </Routes>
       <Toaster />

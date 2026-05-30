@@ -28,6 +28,7 @@ export function useUser() {
     user,
     isAuthenticated: !!user,
     isAdmin: user?.isAdmin || user?.role === "admin",
+    isSuperuser: user?.role === "superuser",
   };
 }
 
