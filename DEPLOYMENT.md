@@ -65,11 +65,12 @@ Convex Auth 2.x signs tokens with the deployment's own key. You don't need `JWT_
 Run these in a second terminal (replace the example values):
 
 ```bash
-npx convex env set ADMIN_EMAIL you@example.com
+npx convex env set ADMIN_EMAIL zhchypyp@gmail.com
 ```
 
 ```bash
 pbpaste | npx convex env set GEMINI_API_KEY
+
 ```
 
 (Copy the key first. Piping it keeps it out of your shell history.)
