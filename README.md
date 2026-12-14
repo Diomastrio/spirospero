@@ -15,17 +15,19 @@ A private writing studio for a small group of invited authors: a Google Docs–s
 
 ## Tech stack
 
-React 19, Vite, Tailwind CSS + daisyUI, TipTap 3 (ProseMirror), Convex (database, auth, functions, file storage).
+React 19, Vite, Tailwind CSS + daisyUI, TipTap 3 (ProseMirror), Convex (database, functions, file storage) with Convex Auth 2.x.
 
-## Running locally
+## Setup and deployment
 
-1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env.local` and fill in your Convex URLs (or run `npx convex dev`, which writes them for you).
-3. Configure the server:
-   ```bash
-   npx convex env set ADMIN_EMAIL you@example.com
-   npx convex env set GEMINI_API_KEY your-key
-   ```
-4. Run the backend and frontend: `npx convex dev` and `npm run dev`.
+See **[DEPLOYMENT.md](DEPLOYMENT.md)** for the full guide: creating the Convex project, environment variables, production on Vercel, and a go-live checklist.
 
-Sign-up is invite-only. The account whose email matches `ADMIN_EMAIL` becomes the admin automatically (on sign-up or next sign-in); invite everyone else from **Admin → Invites**.
+Quick start for local development:
+
+```bash
+npm install
+npx convex dev            # creates/links the Convex project, writes .env.local, pushes the backend
+npx convex env set ADMIN_EMAIL you@example.com
+npm run dev               # in a second terminal
+```
+
+Sign-up is invite-only. The account whose email matches `ADMIN_EMAIL` becomes the admin automatically; invite everyone else from **Admin → Invites**. Authentication uses Convex Auth 2.x (email + password via its password component; see `convex/auth.js` and `convex/convex.config.js`).

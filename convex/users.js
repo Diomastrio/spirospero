@@ -1,7 +1,10 @@
 import { query, mutation } from "./_generated/server";
+import { components } from "./_generated/api";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import {
+  MIN_PASSWORD_LENGTH,
+  passwordProblem,
   canWrite,
   cleanString,
   getCurrentUser,
@@ -123,11 +126,6 @@ async function statsForUser(ctx, user) {
     .query("novel_collaborators")
     .withIndex("by_user", (q) => q.eq("user_id", user._id))
     .take(100);
-  const lastSession = await ctx.db
-    .query("authSessions")
-    .withIndex("userId", (q) => q.eq("userId", user._id))
-    .order("desc")
-    .first();
   return {
     _id: user._id,
     name: user.name,
@@ -135,7 +133,7 @@ async function statsForUser(ctx, user) {
     role: user.role ?? "writer",
     disabled: !!user.disabled,
     joinedAt: user._creationTime,
-    lastSignInAt: lastSession?._creationTime ?? null,
+    lastSignInAt: user.last_sign_in_at ?? null,
     novels: projects,
     totalNovels: projects.length,
     totalChapters,
@@ -196,10 +194,7 @@ export const updateUser = mutation({
 
     const patch = {};
     if (args.name !== undefined) patch.name = cleanString(args.name, 80, "Name");
-    if (args.role !== undefined) {
-      patch.role = args.role;
-      patch.isAdmin = undefined; // drop the legacy flag
-    }
+    if (args.role !== undefined) patch.role = args.role;
     if (args.disabled !== undefined) patch.disabled = args.disabled;
     await ctx.db.patch(target._id, patch);
 
@@ -221,17 +216,39 @@ export const revokeSessions = mutation({
   },
 });
 
+/**
+ * Admin: set a temporary password for someone who forgot theirs (there is no
+ * email-based reset). Signs them out everywhere; tell them the new password
+ * privately and ask them to change it from their Profile page.
+ */
+export const adminSetPassword = mutation({
+  args: { id: v.id("users"), password: v.string() },
+  handler: async (ctx, args) => {
+    const caller = await requireSuperuser(ctx);
+    if (caller._id === args.id) {
+      throw new ConvexError("Change your own password from your Profile page.");
+    }
+    const target = await ctx.db.get(args.id);
+    if (!target) throw new ConvexError("User not found.");
+    const problem = passwordProblem(args.password);
+    if (problem) throw new ConvexError(problem);
+    const result = await ctx.runMutation(
+      components.authPassword.public._internal_dangerous_setPassword,
+      { userId: target._id, password: args.password, minimumLength: MIN_PASSWORD_LENGTH },
+    );
+    if (!result.success) throw new ConvexError("That password can't be used. Choose another one.");
+    await signOutEverywhere(ctx, target._id);
+    return null;
+  },
+});
+
+/** Revoke every session (refresh token) the user has, on every device. */
 async function signOutEverywhere(ctx, userId) {
-  const sessions = await ctx.db
-    .query("authSessions")
-    .withIndex("userId", (q) => q.eq("userId", userId))
-    .take(200);
-  for (const session of sessions) {
-    const tokens = await ctx.db
-      .query("authRefreshTokens")
-      .withIndex("sessionId", (q) => q.eq("sessionId", session._id))
-      .take(200);
-    for (const token of tokens) await ctx.db.delete(token._id);
-    await ctx.db.delete(session._id);
-  }
+  const sessions = await ctx.runQuery(components.auth.public.listSessions, {
+    userId,
+  });
+  if (sessions.length === 0) return;
+  await ctx.runMutation(components.auth.public.revokeSessions, {
+    sessionIds: sessions.map((s) => s.sessionId),
+  });
 }

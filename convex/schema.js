@@ -1,6 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { authTables } from "@convex-dev/auth/server";
 import {
   chapterStatus,
   collaboratorRole,
@@ -9,24 +8,19 @@ import {
 } from "./validators";
 
 export default defineSchema({
-  ...authTables,
-
+  // Sessions and password hashes live in the Convex Auth components
+  // (see convex.config.js); this table is the app's own user profile.
   users: defineTable({
     name: v.optional(v.string()),
     image: v.optional(v.string()),
+    // stored lowercase; used to sign in
     email: v.optional(v.string()),
-    emailVerificationTime: v.optional(v.number()),
-    phone: v.optional(v.string()),
-    phoneVerificationTime: v.optional(v.number()),
-    isAnonymous: v.optional(v.boolean()),
-    // legacy flag, kept so existing documents still validate
-    isAdmin: v.optional(v.boolean()),
-    // "superuser" (app owner) | "writer" | "reader"; legacy: "admin" | "normal"
+    // "superuser" (app owner) | "writer" | "reader"
     role: v.optional(v.string()),
     disabled: v.optional(v.boolean()),
+    last_sign_in_at: v.optional(v.number()),
   })
     .index("email", ["email"])
-    .index("phone", ["phone"])
     .searchIndex("search_name", { searchField: "name" })
     .searchIndex("search_email", { searchField: "email" }),
 

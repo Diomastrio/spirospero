@@ -12,6 +12,23 @@ export function canWrite(user) {
   return !!user && !user.disabled && user.role !== "reader";
 }
 
+export const MIN_PASSWORD_LENGTH = 8;
+
+/** Returns an error message, or null when the password is acceptable. */
+export function passwordProblem(password) {
+  if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  if (password.length > 100) return "Password must be at most 100 characters.";
+  if (password.trim() !== password) {
+    return "Password can't start or end with a space.";
+  }
+  if (!/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+    return "Password must include letters and numbers.";
+  }
+  return null;
+}
+
 export function normalizeEmail(email) {
   return String(email ?? "").trim().toLowerCase();
 }

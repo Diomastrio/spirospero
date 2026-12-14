@@ -1,20 +1,36 @@
 import { useState } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { errorMessage } from "../lib/errors";
+import { errorMessage, userError } from "../lib/errors";
+
+/**
+ * Run one of the sign-in mutations of convex/auth.js and adopt the session it
+ * returns. Throws with the server's message when it reports an error.
+ */
+function useSignInMutation(reference) {
+  const run = useMutation(reference);
+  const { setSession } = useAuthActions();
+  return async (args) => {
+    const result = await run(args);
+    if (result?.status !== "complete") {
+      throw userError(result?.message ?? "Something went wrong. Try again.");
+    }
+    await setSession(result.tokens);
+  };
+}
 
 export function useLogin() {
-  const { signIn } = useAuthActions();
+  const signIn = useSignInMutation(api.auth.signIn);
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
 
   const login = async ({ email, password, redirectTo = "/dashboard" }) => {
     setIsLoading(true);
     try {
-      await signIn("password", { email: email.trim(), password, flow: "signIn" });
+      await signIn({ email: email.trim(), password });
       navigate(redirectTo, { replace: true });
     } catch (error) {
       toast.error(errorMessage(error, "Invalid email or password."));
@@ -43,8 +59,6 @@ export function useUser() {
     isAuthenticated: !!active,
     isSuperuser: !!active?.isSuperuser,
     canWrite: !!active?.canWrite,
-    // kept for older components
-    isAdmin: !!active?.canWrite,
   };
 }
 
@@ -61,7 +75,7 @@ export function useLogout() {
 }
 
 export function useSignup() {
-  const { signIn } = useAuthActions();
+  const signUp = useSignInMutation(api.auth.signUp);
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -69,11 +83,10 @@ export function useSignup() {
   const signup = async ({ email, password, nickname }) => {
     setIsLoading(true);
     try {
-      await signIn("password", {
+      await signUp({
         email: email.trim().toLowerCase(),
         password,
         name: nickname.trim(),
-        flow: "signUp",
       });
       toast.success("Account created!");
       navigate("/dashboard", { replace: true });
@@ -85,4 +98,14 @@ export function useSignup() {
   };
 
   return { signup, isLoading };
+}
+
+export function useChangePassword() {
+  const run = useMutation(api.auth.changePassword);
+  return async ({ currentPassword, newPassword, signOutOtherSessions }) => {
+    const result = await run({ currentPassword, newPassword, signOutOtherSessions });
+    if (result?.status !== "complete") {
+      throw userError(result?.message ?? "Couldn't change the password.");
+    }
+  };
 }

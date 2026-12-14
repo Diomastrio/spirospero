@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Trash2,
   UserCheck,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { api } from "../../convex/_generated/api";
@@ -37,6 +38,14 @@ function useDebounced(value, ms = 300) {
   return v;
 }
 
+/** A random temporary password: 14 characters with letters and digits. */
+function temporaryPassword() {
+  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(14));
+  const pw = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  return /\d/.test(pw) && /[a-z]/i.test(pw) ? pw : temporaryPassword();
+}
+
 function run(fn, ok) {
   return fn()
     .then(() => ok && toast.success(ok))
@@ -52,6 +61,19 @@ export default function AdminDashboard() {
   const users = useQuery(api.users.adminList, { term: debounced || undefined, limit });
   const updateUser = useMutation(api.users.updateUser);
   const revokeSessions = useMutation(api.users.revokeSessions);
+  const adminSetPassword = useMutation(api.users.adminSetPassword);
+
+  const resetPassword = async (u) => {
+    const who = u.name || u.email;
+    if (!confirm(`Give ${who} a new temporary password? Their current password stops working and they're signed out everywhere.`)) return;
+    const password = temporaryPassword();
+    try {
+      await adminSetPassword({ id: u._id, password });
+      window.prompt(`Temporary password for ${who}. Copy it and send it to them privately; they can change it on their Profile page.`, password);
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't reset the password."));
+    }
+  };
   const [expanded, setExpanded] = useState(null);
   const [tab, setTab] = useState("people");
 
@@ -159,6 +181,9 @@ export default function AdminDashboard() {
                               </button>
                               {!isMe && (
                                 <>
+                                  <button className="btn btn-ghost btn-xs" title="Reset password" onClick={() => resetPassword(u)}>
+                                    <KeyRound size={16} />
+                                  </button>
                                   <button
                                     className="btn btn-ghost btn-xs"
                                     title="Sign out on all devices"
