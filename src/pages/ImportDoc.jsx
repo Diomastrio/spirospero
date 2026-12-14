@@ -1,445 +1,175 @@
-import React, { useState, useRef, useCallback } from "react";
-import {
-  Upload,
-  FileText,
-  ClipboardPaste,
-  Edit,
-  Eye,
-  Bold,
-  Italic,
-  List,
-  ListOrdered,
-  Link as LinkIcon,
-  Image,
-  Code,
-  Sparkles,
-  AlignLeft,
-  Wand2,
-  X,
-  Loader,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useMutation, useQuery } from "convex/react";
+import { ArrowLeft, FileUp, Loader, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { getWritingInspiration } from "../services/geminiService";
+import { api } from "../../convex/_generated/api";
+import { errorMessage } from "../lib/errors";
+import { countWords, textFromHtml } from "../lib/format";
+import { fileToHtml, splitIntoChapters, textToHtml } from "../lib/importers";
 
-function ImportDoc() {
-  const [content, setContent] = useState("");
+/**
+ * Import a whole manuscript (.docx / .txt / .md / .html or pasted text),
+ * split it into chapters automatically, review, then save to a project.
+ */
+export default function ImportDoc() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const projects = useQuery(api.novels.listMine);
+  const createNovel = useMutation(api.novels.create);
+  const createMany = useMutation(api.chapters.createMany);
+
+  const [html, setHtml] = useState("");
   const [fileName, setFileName] = useState("");
-  const [viewMode, setViewMode] = useState("edit"); // 'edit' or 'preview'
-  const [modelType, setModelType] = useState("gemini"); // 'gemini' or 'chatgpt'
-  const [showInspirationModal, setShowInspirationModal] = useState(false);
-  const [inspirationType, setInspirationType] = useState("continue");
-  const [inspirationPrompt, setInspirationPrompt] = useState("");
-  const [inspiration, setInspiration] = useState("");
-  const [isLoadingInspiration, setIsLoadingInspiration] = useState(false);
+  const [splitMode, setSplitMode] = useState("auto");
+  const [target, setTarget] = useState(params.get("novel") ?? "new");
+  const [newTitle, setNewTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [edits, setEdits] = useState({});
+  const [removed, setRemoved] = useState(new Set());
 
-  const fileInputRef = useRef(null);
-  const textareaRef = useRef(null);
+  const chapters = useMemo(() => (html ? splitIntoChapters(html, { level: splitMode }) : []), [html, splitMode]);
+  const finalChapters = chapters
+    .map((c, i) => ({ ...c, title: edits[i] ?? c.title, i }))
+    .filter((c) => !removed.has(c.i));
+  const writable = [...(projects?.owned ?? []), ...(projects?.shared ?? []).filter((p) => p.myRole === "editor")];
 
-  const handlePaste = async (event) => {
+  const loadFile = async (file) => {
     try {
-      const pastedText = await navigator.clipboard.readText();
-      setContent(pastedText);
-      setFileName("Pasted Content");
-      toast.success("Content pasted from clipboard.");
+      setBusy(true);
+      setHtml(await fileToHtml(file));
+      setFileName(file.name);
+      setEdits({});
+      setRemoved(new Set());
+      if (!newTitle) setNewTitle(file.name.replace(/\.[^.]+$/, ""));
     } catch (err) {
-      console.error("Failed to read clipboard contents: ", err);
-      toast.error(
-        "Failed to paste from clipboard. Browser permissions might be needed, or try pasting directly into the text area.",
-      );
+      toast.error(err.message || "Couldn't read that file");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleFileChange = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-      // Basic check for text files
-      if (file.type === "text/plain") {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setContent(e.target.result);
-          setFileName(file.name);
-          toast.success(`File "${file.name}" loaded.`);
-        };
-        reader.onerror = (e) => {
-          console.error("File reading error:", e);
-          toast.error("Failed to read the file.");
-        };
-        reader.readAsText(file);
-      } else {
-        toast.error(
-          "Invalid file type. Please upload a plain text file (.txt).",
-        );
-      }
-      // Reset file input value so the same file can be loaded again if needed
-      event.target.value = null;
-    }
-  };
-
-  const triggerFileSelect = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleContentChange = (event) => {
-    setContent(event.target.value);
-  };
-
-  const insertMarkdown = (tag, placeholder = "") => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const text = content;
-    const selectedText = text.substring(start, end) || placeholder;
-
-    let insertion = "";
-    switch (tag) {
-      case "bold":
-        insertion = `**${selectedText}**`;
-        break;
-      case "italic":
-        insertion = `*${selectedText}*`;
-        break;
-      case "unorderedList":
-        insertion = `\n- ${selectedText}`;
-        break;
-      case "orderedList":
-        insertion = `\n1. ${selectedText}`;
-        break;
-      case "link":
-        insertion = `[${selectedText}](url)`;
-        break;
-      case "image":
-        insertion = `![${selectedText}](image-url)`;
-        break;
-      case "code":
-        insertion = `\`${selectedText}\``;
-        break;
-      default:
-        insertion = selectedText;
-    }
-
-    const newText = text.substring(0, start) + insertion + text.substring(end);
-    setContent(newText);
-
-    // Focus and set cursor position after update
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(
-        start + insertion.length,
-        start + insertion.length,
-      );
-    }, 0);
-  };
-
-  const handleGetInspiration = async () => {
-    if (!inspirationPrompt && inspirationType === "custom") {
-      toast.error("Please enter a custom prompt first");
-      return;
-    }
-
-    setIsLoadingInspiration(true);
-
-    let prompt;
-    if (inspirationType === "custom" && inspirationPrompt) {
-      prompt = inspirationPrompt;
-    } else if (inspirationType === "continue") {
-      prompt =
-        "Continue this scene in a natural way. Write 2-3 paragraphs that would fit next in the story.";
-    } else if (inspirationType === "character") {
-      prompt =
-        "Suggest character development or dialogue that would enhance this scene.";
-    } else if (inspirationType === "setting") {
-      prompt =
-        "Enhance the setting description in a way that fits the tone of the story.";
-    }
-
+  const doImport = async () => {
+    if (!finalChapters.length) return;
+    setBusy(true);
     try {
-      // Use the selected model
-      let result;
-      if (modelType === "gemini") {
-        result = await getWritingInspiration(prompt, content);
-      } else {
-        result = await getChatGPTInspiration(prompt, content);
+      let novelId = target;
+      if (target === "new") {
+        novelId = await createNovel({ title: newTitle.trim() || "Imported manuscript" });
       }
-
-      if (result) {
-        setInspiration(result);
-        setIsLoadingInspiration(false);
+      // Send in small batches to stay within request limits.
+      for (let i = 0; i < finalChapters.length; i += 10) {
+        await createMany({
+          novel_id: novelId,
+          chapters: finalChapters.slice(i, i + 10).map((c) => ({ title: c.title, content: c.content })),
+          status: "draft",
+        });
       }
-    } catch (error) {
-      console.error("Error getting inspiration:", error);
-      toast.error("Failed to generate inspiration. Please try again later.");
-      setIsLoadingInspiration(false);
+      toast.success(`Imported ${finalChapters.length} chapters`);
+      navigate(`/novel/${novelId}/chapters`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Import failed"));
+    } finally {
+      setBusy(false);
     }
   };
-
-  const insertInspiration = () => {
-    if (!inspiration) return;
-
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-
-    const cursorPos = textarea.selectionEnd;
-    const newContent =
-      content.substring(0, cursorPos) +
-      "\n\n" +
-      inspiration +
-      "\n\n" +
-      content.substring(cursorPos);
-
-    setContent(newContent);
-    setShowInspirationModal(false);
-    setInspiration("");
-    toast.success("Inspiration added to your document");
-  };
-
-  // Placeholder for saving logic
-  const handleSave = () => {
-    // TODO: Implement saving logic
-    // - Where should this content be saved? (New novel, chapter, etc.)
-    // - Call appropriate mutation/API
-    console.log("Saving content:", content);
-    toast.info("Save functionality not yet implemented.");
-  };
-
-  const editorView = (
-    <>
-      {/* Markdown Toolbar */}
-      <div className="flex mb-2 space-x-2 bg-base-300 p-2 rounded-t-md">
-        <button
-          type="button"
-          onClick={() => insertMarkdown("bold", "bold text")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Bold"
-        >
-          <Bold size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => insertMarkdown("italic", "italic text")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Italic"
-        >
-          <Italic size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => insertMarkdown("unorderedList", "list item")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Bullet List"
-        >
-          <List size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => insertMarkdown("orderedList", "list item")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Numbered List"
-        >
-          <ListOrdered size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => insertMarkdown("link", "link text")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Link"
-        >
-          <LinkIcon size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => insertMarkdown("image", "image alt")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Image"
-        >
-          <Image size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => insertMarkdown("code", "code")}
-          className="p-1 hover:bg-base-100 rounded"
-          title="Inline Code"
-        >
-          <Code size={18} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowInspirationModal(true)}
-          className="p-1 hover:bg-base-100 rounded text-indigo-500"
-          title="Get AI Inspiration"
-        >
-          <Sparkles size={18} />
-        </button>
-
-        {/* Model Selection */}
-        <div className="ml-auto flex items-center space-x-2">
-          <span className="text-xs font-medium">AI Model:</span>
-          <div className="join">
-            <button
-              className={`join-item btn btn-xs ${
-                modelType === "gemini" ? "btn-active" : ""
-              }`}
-              onClick={() => setModelType("gemini")}
-            >
-              <Wand2 size={12} className="mr-1" />
-              Gemini
-            </button>
-            <button
-              className={`join-item btn btn-xs ${
-                modelType === "chatgpt" ? "btn-active" : ""
-              }`}
-              onClick={() => setModelType("chatgpt")}
-            >
-              <AlignLeft size={12} className="mr-1" />
-              ChatGPT
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Text area */}
-      <textarea
-        ref={textareaRef}
-        className="w-full h-96 px-3 py-2 border border-gray-300 rounded-b-md focus:outline-none focus:ring-2 focus:ring-primary font-mono bg-base-100"
-        placeholder="Paste content here or upload a .txt file..."
-        value={content}
-        onChange={handleContentChange}
-      />
-    </>
-  );
-
-  const previewView = (
-    <div className="w-full h-96 overflow-y-auto border border-gray-300 rounded-md p-4 prose prose-lg max-w-none bg-base-100">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-        {content || "Preview will appear here..."}
-      </ReactMarkdown>
-    </div>
-  );
-
-  const inspirationModal = showInspirationModal && (
-    <div className="modal modal-open">
-      <div className="modal-box">
-        <h3 className="font-bold text-lg">Get AI Inspiration</h3>
-        <div className="mt-4">
-          <label className="block text-sm font-medium mb-2">Prompt:</label>
-          <textarea
-            className="textarea textarea-bordered w-full"
-            value={inspirationPrompt}
-            onChange={(e) => setInspirationPrompt(e.target.value)}
-            placeholder="Enter your custom prompt here..."
-          ></textarea>
-        </div>
-        <div className="mt-4 flex justify-end space-x-2">
-          <button
-            className="btn btn-secondary"
-            onClick={() => setShowInspirationModal(false)}
-          >
-            Cancel
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={handleGetInspiration}
-            disabled={isLoadingInspiration}
-          >
-            {isLoadingInspiration ? "Loading..." : "Generate Inspiration"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 
   return (
-    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 bg-base-100">
-      <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8 text-center">
-          Import & Edit Document
-        </h1>
+    <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto">
+        <Link to="/dashboard" className="flex items-center text-primary hover:underline mb-6 w-fit">
+          <ArrowLeft size={18} className="mr-2" /> Dashboard
+        </Link>
+        <h1 className="text-3xl font-bold mb-2">Import a manuscript</h1>
+        <p className="opacity-70 mb-6">
+          Upload a Word document, text or Markdown file. It's split into chapters at each heading or “Chapter …” line, keeping bold, italics and headings.
+        </p>
 
-        <div className="bg-base-200 rounded-xl p-8 shadow-lg">
-          <div className="mb-6 flex flex-col sm:flex-row gap-4">
-            <button
-              onClick={triggerFileSelect}
-              className="btn btn-outline btn-primary flex-1"
-            >
-              <Upload size={18} className="mr-2" /> Upload .txt File
-            </button>
+        <div className="grid md:grid-cols-2 gap-4 mb-6">
+          <label className="border-2 border-dashed border-base-300 rounded-xl p-6 text-center cursor-pointer hover:border-primary">
+            <FileUp className="mx-auto mb-2 opacity-60" />
+            <span className="font-medium">{fileName || "Choose a file"}</span>
+            <span className="block text-xs opacity-60">.docx, .txt, .md, .html — up to 15 MB</span>
             <input
               type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept=".txt,text/plain"
-              className="hidden"
+              hidden
+              accept=".docx,.txt,.md,.markdown,.html,.htm"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) loadFile(f);
+                e.target.value = "";
+              }}
             />
-            <button
-              onClick={handlePaste}
-              className="btn btn-outline btn-secondary flex-1"
-            >
-              <ClipboardPaste size={18} className="mr-2" /> Paste from Clipboard
-            </button>
-          </div>
-
-          {fileName && (
-            <div className="mb-4 text-sm text-center opacity-80">
-              <FileText size={14} className="inline mr-1" /> Loaded:{" "}
-              <span className="font-medium">{fileName}</span>
-            </div>
-          )}
-
-          {/* Editor/Preview Toggle */}
-          <div className="flex mb-2 justify-end">
-            <div className="tabs tabs-boxed">
-              <button
-                onClick={() => setViewMode("edit")}
-                className={`tab ${viewMode === "edit" ? "tab-active" : ""}`}
-              >
-                <Edit size={16} className="mr-1" /> Edit
-              </button>
-              <button
-                onClick={() => setViewMode("preview")}
-                className={`tab ${viewMode === "preview" ? "tab-active" : ""}`}
-              >
-                <Eye size={16} className="mr-1" /> Preview
-              </button>
-            </div>
-          </div>
-
-          {/* Content Area */}
-          <div className="mb-6">
-            {viewMode === "edit" ? editorView : previewView}
-          </div>
-
-          {/* Instructions */}
-          <div className="text-xs opacity-70 mb-6 p-3 bg-base-300 rounded-md">
-            <p className="font-semibold mb-1">How to Import:</p>
-            <ul className="list-disc list-inside space-y-1">
-              <li>
-                <strong>Upload:</strong> Export your Google Doc as a Plain Text
-                (.txt) file and upload it using the button above.
-              </li>
-              <li>
-                <strong>Paste:</strong> Copy the content from your Google Doc
-                (Ctrl+C or Cmd+C) and use the "Paste" button or paste directly
-                (Ctrl+V or Cmd+V) into the text area.
-              </li>
-            </ul>
-          </div>
-
-          {/* Save Button (Placeholder) */}
-          <div className="flex justify-end">
-            <button onClick={handleSave} className="btn btn-primary">
-              Save Content (Not Implemented)
-            </button>
-          </div>
+          </label>
+          <textarea
+            className="textarea textarea-bordered h-full min-h-32"
+            placeholder="…or paste your text here"
+            onBlur={(e) => {
+              if (e.target.value.trim()) {
+                setHtml(textToHtml(e.target.value));
+                setFileName("Pasted text");
+              }
+            }}
+          />
         </div>
 
-        {/* Include the inspiration modal */}
-        {inspirationModal}
+        {busy && !chapters.length && <Loader className="animate-spin" />}
+
+        {chapters.length > 0 && (
+          <>
+            <div className="flex flex-wrap items-end gap-4 mb-4 bg-base-200 p-4 rounded-xl">
+              <label className="form-control">
+                <span className="label-text text-xs">Split chapters at</span>
+                <select className="select select-bordered select-sm" value={splitMode} onChange={(e) => setSplitMode(e.target.value)}>
+                  <option value="auto">Automatic</option>
+                  <option value="h1">Heading 1</option>
+                  <option value="h2">Heading 2</option>
+                  <option value="lines">“Chapter …” lines</option>
+                  <option value="none">Don't split (one chapter)</option>
+                </select>
+              </label>
+              <label className="form-control">
+                <span className="label-text text-xs">Add to</span>
+                <select className="select select-bordered select-sm" value={target} onChange={(e) => setTarget(e.target.value)}>
+                  <option value="new">A new project</option>
+                  {writable.map((p) => <option key={p._id} value={p._id}>{p.title}</option>)}
+                </select>
+              </label>
+              {target === "new" && (
+                <label className="form-control flex-1">
+                  <span className="label-text text-xs">Project title</span>
+                  <input className="input input-bordered input-sm" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+                </label>
+              )}
+              <button className="btn btn-primary btn-sm" disabled={busy || !finalChapters.length} onClick={doImport}>
+                {busy ? "Importing…" : `Import ${finalChapters.length} chapters`}
+              </button>
+            </div>
+
+            <ul className="space-y-2">
+              {chapters.map((c, i) =>
+                removed.has(i) ? null : (
+                  <li key={i} className="border border-base-300 rounded-lg p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="opacity-60 w-8">{i + 1}.</span>
+                      <input
+                        className="input input-bordered input-sm flex-1"
+                        value={edits[i] ?? c.title}
+                        onChange={(e) => setEdits({ ...edits, [i]: e.target.value })}
+                      />
+                      <span className="text-xs opacity-70 w-24 text-right">{countWords(textFromHtml(c.content)).toLocaleString()} words</span>
+                      <button className="btn btn-ghost btn-xs" aria-label="Skip this chapter" onClick={() => setRemoved(new Set([...removed, i]))}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    <p className="text-xs opacity-60 mt-1 line-clamp-2 pl-10">{textFromHtml(c.content).slice(0, 240)}</p>
+                  </li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
       </div>
     </div>
   );
 }
-
-export default ImportDoc;

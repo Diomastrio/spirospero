@@ -1,9 +1,16 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Bot, X, MessageSquare, Send } from "lucide-react";
-import { chatWithAgent } from "../services/geminiService";
+import { useAction } from "convex/react";
+import { toast } from "react-hot-toast";
+import { api } from "../../convex/_generated/api";
+import { errorMessage } from "../lib/errors";
 
-export default function AIAssistant({ contextData, role = "reader" }) {
-  const [isOpen, setIsOpen] = useState(false);
+/** Chat with Gemini through a Convex action (the API key never reaches the browser). */
+export default function AIAssistant({ contextData, role = "reader", open, onOpenChange, hideLauncher = false }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const isOpen = open ?? localOpen;
+  const setIsOpen = onOpenChange ?? setLocalOpen;
+  const chat = useAction(api.ai.chat);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -25,17 +32,19 @@ export default function AIAssistant({ contextData, role = "reader" }) {
     setInput("");
     setIsLoading(true);
 
-    const replyText = await chatWithAgent(
-      userMessage.content,
-      messages,
-      contextData,
-      role,
-    );
-
-    if (replyText) {
+    try {
+      const replyText = await chat({
+        message: userMessage.content,
+        history: messages,
+        context: contextData ?? "",
+        mode: role === "author" ? "author" : "reader",
+      });
       setMessages([...newMessages, { role: "model", content: replyText }]);
+    } catch (err) {
+      toast.error(errorMessage(err, "AI Assistant is unavailable. Please try again later."));
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   return (
@@ -43,7 +52,7 @@ export default function AIAssistant({ contextData, role = "reader" }) {
       {/* Floating Action Button */}
       <button
         onClick={() => setIsOpen(true)}
-        className={`fixed bottom-6 left-6 p-4 rounded-full bg-primary text-primary-content shadow-lg hover:shadow-xl transition-all z-50 ${isOpen ? "hidden" : "flex"}`}
+        className={`fixed bottom-6 left-6 p-4 rounded-full bg-primary text-primary-content shadow-lg hover:shadow-xl transition-all z-50 ${isOpen || hideLauncher ? "hidden" : "flex"}`}
         title="AI Assistant"
       >
         <Bot size={24} />
@@ -93,7 +102,7 @@ export default function AIAssistant({ contextData, role = "reader" }) {
                     className={`chat ${msg.role === "user" ? "chat-end" : "chat-start"}`}
                   >
                     <div
-                      className={`chat-bubble ${msg.role === "user" ? "chat-bubble-primary" : "chat-bubble-secondary"}`}
+                      className={`chat-bubble whitespace-pre-wrap ${msg.role === "user" ? "chat-bubble-primary" : "chat-bubble-secondary"}`}
                     >
                       {msg.content}
                     </div>

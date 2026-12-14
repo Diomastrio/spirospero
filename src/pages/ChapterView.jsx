@@ -1,25 +1,21 @@
-import React, { useEffect, useState } from "react"; // Import useState
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, Link } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  Book,
   Loader,
-  Home,
   ChevronLeft,
-  ChevronRight,
   BookOpen,
   BookOpenCheck,
   MessageCircle,
   ArrowUp,
-  ArrowDown, // Add ArrowDown import
+  ArrowDown,
   LayoutDashboard,
+  Edit3,
 } from "lucide-react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { useThemeStore } from "../store/useThemeStore";
+import { chapterHtml, formatToStyle, textFromHtml } from "../lib/format";
 import { useUser } from "../authentication/authHooks"; // Import useUser hook
 import CustomFontDropdown from "../components/CustomFontDropdown"; // Adjust path if necessary
 import CommentBox from "../components/CommentBox"; // Adjust path if necessary
@@ -27,9 +23,7 @@ import AIAssistant from "../components/AIAssistant";
 
 function ChapterView() {
   const { novelId, chapterId } = useParams();
-  const navigate = useNavigate();
-  const { setTheme, theme: currentTheme } = useThemeStore();
-  const { isAdmin } = useUser(); // Get admin status from useUser hook
+  const { canWrite, user } = useUser();
 
   // Define font options
   const fontOptions = [
@@ -44,40 +38,15 @@ function ChapterView() {
 
   // State for selected font
   const [selectedFont, setSelectedFont] = useState(fontOptions[0].value);
+  const [textScale, setTextScale] = useState(1);
 
   // Track scroll position
   const [isNearTop, setIsNearTop] = useState(true);
-
-  // Save current theme and set to forest when component mounts
-  useEffect(() => {
-    const previousTheme = currentTheme;
-    setTheme("forest");
-
-    // Restore previous theme when component unmounts
-    return () => {
-      if (previousTheme !== "forest") {
-        setTheme(previousTheme);
-      }
-    };
-  }, []);
 
   // Scroll to top when chapter changes
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [chapterId]);
-
-  // This ensures the page scrolls to top when you navigate between chapters using links
-  useEffect(() => {
-    // Function to handle changes to location
-    const handleRouteChange = () => {
-      window.scrollTo(0, 0);
-    };
-
-    // Clean up listener when component unmounts
-    return () => {
-      window.removeEventListener("popstate", handleRouteChange);
-    };
-  }, []);
 
   // Monitor scroll position
   useEffect(() => {
@@ -109,14 +78,21 @@ function ChapterView() {
   const isLoading = isLoadingChapter || isLoadingNovel || isLoadingChapters;
 
   // Find current chapter index and determine prev/next chapters
-  const currentChapterIndex =
-    chapters?.findIndex((ch) => ch.id === chapterId) || 0;
+  const currentChapterIndex = chapters?.findIndex((ch) => ch._id === chapterId) ?? -1;
+  const html = useMemo(() => chapterHtml(chapter), [chapter]);
+  const docFormat = useMemo(() => {
+    const f = formatToStyle(chapter?.effective_format);
+    // Reader preferences override the author's font and size.
+    if (selectedFont !== "inherit") f.style["--doc-font"] = selectedFont;
+    f.style["--doc-size"] = `calc(${f.style["--doc-size"]} * ${textScale} * 1.15)`;
+    return f;
+  }, [chapter?.effective_format, selectedFont, textScale]);
   const prevChapter =
     chapters && currentChapterIndex > 0
       ? chapters[currentChapterIndex - 1]
       : null;
   const nextChapter =
-    chapters && currentChapterIndex < chapters.length - 1
+    chapters && currentChapterIndex >= 0 && currentChapterIndex < chapters.length - 1
       ? chapters[currentChapterIndex + 1]
       : null;
 
@@ -179,8 +155,17 @@ function ChapterView() {
             <Link to="/browse" className="hover:text-primary">
               <BookOpen size={20} />
             </Link>
-            {isAdmin && (
-              <Link to="/dashboard" className="hover:text-primary">
+            <div className="join">
+              <button className="btn btn-xs join-item" onClick={() => setTextScale((s) => Math.max(0.8, s - 0.1))} aria-label="Smaller text">A−</button>
+              <button className="btn btn-xs join-item" onClick={() => setTextScale((s) => Math.min(1.6, s + 0.1))} aria-label="Larger text">A+</button>
+            </div>
+            {chapter.myRole && ["owner", "editor"].includes(chapter.myRole) && (
+              <Link to={`/novel/${novelId}/chapter/${chapterId}/edit`} className="hover:text-primary" title="Edit chapter">
+                <Edit3 size={20} />
+              </Link>
+            )}
+            {canWrite && (
+              <Link to="/dashboard" className="hover:text-primary" title="Dashboard">
                 <LayoutDashboard size={20} />
               </Link>
             )}
@@ -198,37 +183,20 @@ function ChapterView() {
             <p className="text-sm opacity-70">{novel?.title}</p>
           </div>
 
-          {/* Chapter Text */}
-          <div
-            className="bg-base-200 rounded-lg p-6 shadow-lg mb-8"
-            style={{ fontFamily: selectedFont }} // Apply selected font here
-          >
-            <div
-              className="prose prose-lg max-w-none prose-headings:text-primary prose-a:text-primary"
-              style={{ lineHeight: "1.7" }}
-            >
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  p: ({ node, children }) => {
-                    return (
-                      <p className="mb-4 pb-2 border-b border-base-300 last:border-b-0">
-                        {children}
-                      </p>
-                    );
-                  },
-                }}
-              >
-                {chapter.content || "No content available."}
-              </ReactMarkdown>
-            </div>
+          {/* Chapter text: sanitized HTML rendered with the chapter's saved format */}
+          <div className="bg-base-200 rounded-lg p-6 sm:p-10 shadow-lg mb-8">
+            {html ? (
+              <div className={docFormat.className} style={docFormat.style} dangerouslySetInnerHTML={{ __html: html }} />
+            ) : (
+              <p className="opacity-70">No content available.</p>
+            )}
           </div>
 
           {/* Chapter Navigation */}
           <div className="flex justify-between items-center py-4">
             {prevChapter ? (
               <Link
-                to={`/novel/${novelId}/chapter/${prevChapter.id}`}
+                to={`/novel/${novelId}/chapter/${prevChapter._id}`}
                 className="flex items-center px-4 py-2 border border-gray-700 rounded-md hover:bg-gray-800 transition"
               >
                 <ArrowLeft size={18} className="mr-2" />
@@ -240,7 +208,7 @@ function ChapterView() {
 
             {nextChapter ? (
               <Link
-                to={`/novel/${novelId}/chapter/${nextChapter.id}`}
+                to={`/novel/${novelId}/chapter/${nextChapter._id}`}
                 className="flex items-center px-4 py-2 border border-gray-700 rounded-md hover:bg-gray-800 transition"
               >
                 Next Chapter
@@ -269,11 +237,11 @@ function ChapterView() {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {chapters?.map((ch) => (
                 <Link
-                  key={ch.id}
-                  to={`/novel/${novelId}/chapter/${ch.id}`}
+                  key={ch._id}
+                  to={`/novel/${novelId}/chapter/${ch._id}`}
                   className={`px-3 py-2 rounded-md text-center text-sm 
                     ${
-                      ch.id === chapterId
+                      ch._id === chapterId
                         ? "bg-primary text-primary-content"
                         : "bg-base-200 hover:bg-base-300"
                     }`}
@@ -306,10 +274,10 @@ function ChapterView() {
         {isNearTop ? <ArrowDown size={20} /> : <ArrowUp size={20} />}
       </button>
 
-      <AIAssistant
+      {user && <AIAssistant
         role="reader"
-        contextData={`Novel Title: ${novel?.title}\nChapter Title: ${chapter.title}\nChapter Content:\n${chapter.content?.substring(0, 4000)}`}
-      />
+        contextData={`Novel Title: ${novel?.title}\nChapter Title: ${chapter.title}\nChapter Content:\n${textFromHtml(html).substring(0, 6000)}`}
+      />}
     </div>
   );
 }

@@ -14,8 +14,9 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ErrorBoundary
       FallbackComponent={ErrorFallback}
-      onreset={() => window.location.replace("/")}
+      onReset={() => window.location.replace("/")}
     >
+      {/* Session tokens persist in localStorage, so you stay signed in. */}
       <ConvexAuthProvider client={convex}>
         <BrowserRouter>
           <App />

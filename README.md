@@ -1,42 +1,31 @@
-# NovelNest
+# Spiro Spero
 
-NovelNest is a comprehensive web platform designed for serial novel authors and avid readers. It provides a seamless environment for writing, publishing, monetizing, and reading stories.
+A private writing studio for a small group of invited authors: a Google Docs–style chapter editor, co-authoring, reusable formatting presets, and a publishing guide that tells you how long your book should be and what trim size fits its genre.
 
-## 🚀 Features
+## Features
 
-- **Author Workspace:** A dedicated editor featuring markdown support, focus mode, and real-time previews.
-- **AI Author Copilot:** Powered by Google Gemini, the built-in AI assistant helps authors brainstorm plot points, edit drafts, and generate creative inspiration based on the current chapter's context.
-- **Reader Experience:** A customizable reading interface with varied font choices, theme selection, and an integrated comment system (CommentBox.io).
-- **AI Reader Guide:** A contextual AI companion that helps readers summarize chapters, recall character details, and explore the story deeper without leaving the page.
-- **Monetization & Publishing:** Integrated Stripe billing allows authors to upgrade their publisher tiers (Monthly/Yearly) and reach audiences efficiently.
-- **Backend & Auth:** Secure user authentication and real-time database management powered by Supabase.
+- **Chapter editor (Google Docs–style):** menus (File, Edit, View, Insert, Format, Tools, Help), toolbar with fonts, sizes, colors, highlight, alignment, line & paragraph spacing, lists/checklists, indent, tables, images (upload, paste or drop), links, special characters, page breaks and scene breaks, paint format, find & replace, word count, document outline, print layout or pageless view, zoom, spell check, voice typing, focus mode, keyboard shortcuts, import (.docx/.txt/.md) and export (Word, HTML, text, PDF via print).
+- **Autosave & version history:** saves as you type, keeps a version every 10 minutes and on Ctrl+S, named versions, preview and restore.
+- **Co-authoring:** share a project with editors, commenters or viewers; see who else is in a chapter; threaded comments on selected text; conflict-safe saving when two people edit the same chapter.
+- **Streamlined chapters:** one-click new chapter, outline mode (create many from a list), import a whole manuscript and split it into chapters, reorder, duplicate, statuses (outline/draft/revising/final), word counts.
+- **Formatting presets:** page size & margins, fonts, spacing, indents, headings, drop caps, scene-break symbol. Save as presets, apply to one chapter, selected chapters or the whole project, and share presets with specific people or everyone.
+- **Publishing guide:** typical word counts, chapter lengths, trim sizes and font sizes by book type and genre; your project's printed page count and manuscript (US Letter) page count, chapter by chapter.
+- **Admin dashboard:** invite-only sign-up, search people, change roles, disable accounts, sign people out everywhere, view their projects.
+- **AI assistant:** Gemini, called from the server so the API key stays private.
 
-## 🛠️ Tech Stack
+## Tech stack
 
-- **Frontend:** React, Vite, Tailwind CSS, DaisyUI, React Router, Zustand, React Query
-- **Backend/BaaS:** Supabase (Database, Auth, Edge Functions)
-- **AI Integration:** Google Gemini API
-- **Payments:** Stripe
+React 19, Vite, Tailwind CSS + daisyUI, TipTap 3 (ProseMirror), Convex (database, auth, functions, file storage).
 
-## 📦 Running Locally
+## Running locally
 
-1. Clone the repository and install dependencies:
-
+1. Install dependencies: `npm install`
+2. Copy `.env.example` to `.env.local` and fill in your Convex URLs (or run `npx convex dev`, which writes them for you).
+3. Configure the server:
    ```bash
-   npm install
+   npx convex env set ADMIN_EMAIL you@example.com
+   npx convex env set GEMINI_API_KEY your-key
    ```
+4. Run the backend and frontend: `npx convex dev` and `npm run dev`.
 
-2. Create a `.env` file with your API keys (Supabase, Stripe, Gemini, etc.):
-
-   ```env
-   VITE_SUPABASE_URL=your_supabase_url
-   VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-   VITE_GEMINI_API_KEY=your_gemini_api_key
-   VITE_GEMINI_API_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
-   ...
-   ```
-
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
+Sign-up is invite-only. The account whose email matches `ADMIN_EMAIL` becomes the admin automatically (on sign-up or next sign-in); invite everyone else from **Admin → Invites**.

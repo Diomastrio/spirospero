@@ -1,15 +1,13 @@
-import React, { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Link } from "react-router-dom";
 import {
   Book,
   Search,
-  Filter,
   Loader,
   Clock,
   User,
-  BookOpen,
 } from "lucide-react";
 import BookmarkButton from "../components/BookmarkButton";
 import CustomFontDropdown from "../components/CustomFontDropdown"; // Import the custom dropdown
@@ -18,23 +16,17 @@ function Browse() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedGenre, setSelectedGenre] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
-  const [genres, setGenres] = useState([]);
   const [sortOrder, setSortOrder] = useState(""); // Default to "latest" by value
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Fetch published novels
   const data = useQuery(api.novels.listAll);
   const isLoading = data === undefined;
-  const novels = data || [];
-
-  useEffect(() => {
-    if (novels) {
-      const uniqueGenres = [
-        ...new Set(novels.map((novel) => novel.genre).filter(Boolean)),
-      ];
-      setGenres(uniqueGenres);
-    }
-  }, [novels]);
+  const novels = useMemo(() => data || [], [data]);
+  const genres = useMemo(
+    () => [...new Set(novels.map((novel) => novel.genre).filter(Boolean))],
+    [novels],
+  );
 
   // Prepare options for dropdowns
   const genreOptions = [

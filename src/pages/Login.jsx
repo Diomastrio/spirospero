@@ -1,18 +1,23 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { Link } from "react-router-dom";
-import { useLogin, useGoogleLogin } from "../authentication/authHooks";
+import { Link, Navigate, useLocation } from "react-router-dom";
+import { useLogin, useUser } from "../authentication/authHooks";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const { login, isLoading } = useLogin();
-  const { googleLogin, isLoading: isGoogleLoading } = useGoogleLogin();
+  const { user, isLoading: sessionLoading } = useUser();
+  const location = useLocation();
+  const redirectTo = location.state?.from || "/dashboard";
+
+  // Already signed in (saved session): skip the form.
+  if (!sessionLoading && user) return <Navigate to={redirectTo} replace />;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    login({ email, password });
+    login({ email, password, redirectTo });
   };
 
   return (
@@ -80,26 +85,9 @@ const LoginPage = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    className="h-4 w-4 border-gray-300 rounded  focus:outline-none"
-                  />
-                  <label htmlFor="remember-me" className="ml-2 block text-sm ">
-                    Remember me
-                  </label>
-                </div>
-
-                <a
-                  href="#"
-                  className="text-sm font-medium text-blue-600 hover:text-blue-500"
-                >
-                  Forgot password?
-                </a>
-              </div>
+              <p className="text-xs opacity-70">
+                You'll stay signed in on this device. Forgot your password? Ask the app admin.
+              </p>
 
               <div>
                 <button
@@ -117,30 +105,13 @@ const LoginPage = () => {
             </div>
           </form>
 
-          <div className="mt-6">
-            <div className="relative">
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 ">Or continue with</span>
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <button
-                onClick={() => googleLogin()}
-                disabled={isGoogleLoading}
-                className="w-full inline-flex justify-center py-2 px-4 border border-primary rounded-md shadow-sm text-sm font-medium hover:opacity-80 focus:ring-primary focus:outline-none"
-              >
-                {isGoogleLoading ? "Connecting..." : "Google"}
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="px-6 py-4  border-t border-primary flex justify-center">
           <p className="text-sm ">
-            Don't have an account?{" "}
+            Invited?{" "}
             <Link to="/register" className="font-medium  hover:text-blue-500">
-              Sign up
+              Create your account
             </Link>
           </p>
         </div>

@@ -1,86 +1,78 @@
+import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
+import { errorMessage } from "../lib/errors";
+
+function useAsync(fn, { success, failure }) {
+  const [isLoading, setIsLoading] = useState(false);
+  const run = async (...args) => {
+    setIsLoading(true);
+    try {
+      const result = await fn(...args);
+      if (success) toast.success(typeof success === "function" ? success(...args) : success);
+      return result;
+    } catch (err) {
+      toast.error(errorMessage(err, failure));
+      return undefined;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  return [run, isLoading];
+}
 
 export function useCreateNovel() {
   const navigate = useNavigate();
   const create = useMutation(api.novels.create);
-
-  const createNovel = async (data) => {
-    try {
-      const result = await create(data);
-      toast.success("Novel created successfully!");
-      navigate("/dashboard");
-      return result;
-    } catch (err) {
-      toast.error(err.message || "Failed to create novel");
-    }
-  };
-
-  return { createNovel, isLoading: false };
+  const [createNovel, isLoading] = useAsync(
+    async (data) => {
+      const id = await create(data);
+      navigate(`/novel/${id}/chapters`);
+      return id;
+    },
+    { success: "Project created!", failure: "Failed to create project" },
+  );
+  return { createNovel, isLoading };
 }
 
-export function useUserNovels() {
-  const data = useQuery(api.novels.getByAuthor);
-  return { novels: data, isLoading: data === undefined };
+export function useMyProjects() {
+  const data = useQuery(api.novels.listMine);
+  return { owned: data?.owned ?? [], shared: data?.shared ?? [], isLoading: data === undefined };
 }
 
 export function useNovel(id) {
   const data = useQuery(api.novels.getById, id ? { id } : "skip");
-  return { novel: data, isLoading: data === undefined, error: null };
+  return { novel: data, isLoading: data === undefined };
 }
 
 export function useUpdateNovel() {
   const update = useMutation(api.novels.update);
-  const navigate = useNavigate();
-
-  const updateNovel = async (data) => {
-    try {
-      const result = await update(data);
-      toast.success("Novel updated successfully!");
-      return result;
-    } catch (err) {
-      toast.error(err.message || "Failed to update novel");
-    }
-  };
-
-  return { updateNovel, isLoading: false };
+  const [updateNovel, isLoading] = useAsync((data) => update(data), {
+    success: "Project updated!",
+    failure: "Failed to update project",
+  });
+  return { updateNovel, isLoading };
 }
 
 export function useDeleteNovel() {
-  const navigate = useNavigate();
   const remove = useMutation(api.novels.remove);
-
-  const deleteNovel = async (id) => {
-    try {
-      await remove({ id });
-      toast.success("Novel deleted successfully!");
-      navigate("/dashboard");
-    } catch (err) {
-      toast.error(err.message || "Failed to delete novel");
-    }
-  };
-
-  return { deleteNovel, isLoading: false };
+  const [deleteNovel, isLoading] = useAsync((id) => remove({ id }), {
+    success: "Project deleted.",
+    failure: "Failed to delete project",
+  });
+  return { deleteNovel, isLoading };
 }
 
 export function usePublishNovel() {
   const publish = useMutation(api.novels.publish);
-  const navigate = useNavigate();
-
-  const publishNovel = async ({ id, published }) => {
-    try {
-      const result = await publish({ id, published });
-      toast.success(
-        `Novel ${published ? "published" : "unpublished"} successfully!`,
-      );
-      navigate("/dashboard");
-      return result;
-    } catch (err) {
-      toast.error(err.message || "Failed to publish novel");
-    }
-  };
-
-  return { publishNovel, isPublishing: false };
+  const [publishNovel, isPublishing] = useAsync(
+    ({ id, published }) => publish({ id, published }),
+    {
+      success: ({ published }) => (published ? "Published!" : "Unpublished."),
+      failure: "Failed to change publishing",
+    },
+  );
+  return { publishNovel, isPublishing };
 }

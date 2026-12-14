@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 
 export default [
-  { ignores: ["dist"] },
+  { ignores: ["dist", "convex/_generated"] },
   {
     files: ["**/*.{js,jsx}"],
     languageOptions: {
@@ -17,7 +17,7 @@ export default [
         sourceType: "module",
       },
     },
-    settings: { react: { version: "18.3" } },
+    settings: { react: { version: "detect" } },
     plugins: {
       react,
       "react-hooks": reactHooks,
@@ -34,6 +34,11 @@ export default [
         { allowConstantExport: true },
       ],
       "react/prop-types": "off",
+      "react/no-unescaped-entities": "off",
     },
+  },
+  {
+    files: ["convex/**/*.js", "*.config.js"],
+    languageOptions: { globals: { ...globals.node } },
   },
 ];

@@ -1,0 +1,84 @@
+
+CES project:
+"For this project, I conceptualized and built a Full-Stack CRM (Customer Relationship Management) and Student Management System specifically designed for an educational institution. The goal was to digitize and streamline the management of clients, prospects, diplomas, and financial accounts. I built the frontend as a Single Page Application using React and Vite, backed by a custom RESTful API I developed with Node.js and Express. To handle the complex data relationships between students and courses, I designed a relational SQL database. It includes advanced features like secure authentication, dynamic data visualization for business analytics, and PDF generation."
+Technical Implementation (The "How")
+Frontend (React / Vite):
+Architecture: Component-based architecture separating UI presentation (in ui), Pages (pages), and Feature-specific logic (features).
+State Management: Extensively used Custom Hooks (useLocalStorageState, useMoveBack, useOutsideClick, etc.) to encapsulate reusable logic, and the React Context API (e.g., DarkModeContext) for global UI states.
+Styling & UI: Used CSS-in-JS (via styled-components based on GlobalStyles.js) for scoped, maintainable styling and immediate visual feedback.
+Routing: Utilized React Router for seamless SPA navigation, complete with ProtectedRoute wrappers to enforce authentication on the client side.
+Backend (Node.js / Express):
+RESTful API: Developed a modular API architecture with clear separation of concerns (Routes -> Middlewares -> Controllers).
+Database Management: Designed a relational SQL schema (schema.sql) to efficiently query nested relationships (e.g., a Client enrolled in a Diplomado which belongs to a Disciplina, linked to an Account).
+Middleware: Implemented custom middleware for tasks like JWT verification (authMiddleware.js) and handling form multipart data/file uploads (uploadMiddleware.js).
+DevOps & Tooling:
+Build Tool: Used Vite for lightning-fast frontend development and optimized production builds.
+Deployment: Configured for Continuous Deployment via Netlify (netlify.toml).
+Environment Management: Strictly managed secrets and environment variables (.env) for disparate development and production environments.
+💡 Common Interview Follow-up Points to Keep in Mind:
+If asked about challenges: Talk about how you managed React state across deeply nested components (how you decided between Context vs. passing props vs. custom hooks), or how you designed the SQL schema to avoid data duplication between "prospects" and enrolled "clients".
+If asked about performance: Mention how you used Vite for faster bundling, or how you split features into modular folders to keep the bundle size manageable.
+If asked about security: Bring up authMiddleware.js, password hashing (bcrypt), and how your React ProtectedRoute prevents unauthenticated users from viewing sensitive analytical graphs or client data.
+
+Airguard project:
+Interview Description (Memorize This)
+I built AirGuard, a full-stack web platform that combines content management with real-time room monitoring. The project has two core parts: a MERN-style application for users, posts, and comments, and an IoT dashboard that streams sensor data and sends control commands through MQTT.
+The main achievement was integrating traditional web app architecture with real-time device communication in one product.
+
+What Was Achieved
+
+End-to-end authentication and authorization
+I implemented email/password auth, token-based sessions with secure cookies, and role-based access for admin and client users.
+Admins can manage platform content, while client users can access the sensor control panel.
+
+Complete content platform
+I built post and comment flows with create/read/update/delete operations, search filters, category filtering, slug-based post URLs, and comment likes.
+This turned the app into a publish-and-engage system, not just a static dashboard.
+
+Admin analytics dashboard
+I added management views for users, posts, and comments, plus metrics like total counts and “last month” growth indicators.
+This gave operational visibility and made the platform usable for moderation and reporting.
+
+Real-time IoT monitoring and control
+I connected the frontend to an MQTT broker over WebSockets, subscribed to sensor topics (temperature, humidity, gas/smoke, movement), and displayed live status/alerts.
+I also added controls to publish threshold updates back to devices (for example, temperature and gas limits), enabling two-way communication.
+
+Production-oriented backend structure
+I organized the API with routes/controllers/models, centralized error handling, request validation, JWT verification middleware, MongoDB persistence, and static frontend serving from the same server.
+
+How It Was Built (Technical Story)
+
+Designed a layered backend architecture: routes call controllers, controllers apply business rules, and models persist to MongoDB.
+Secured protected endpoints with token verification middleware and role checks to enforce admin/client permissions.
+Managed frontend session state with Redux so auth state is shared across routes and guard components.
+Implemented route guards to restrict pages based on authentication and user role.
+Integrated MQTT messaging for live telemetry and control commands, then reflected broker messages in React state and UI components.
+Added dashboard aggregation queries to provide totals and monthly trends for decision-making.
+
+Scontrol project:
+This project successfully built a comprehensive school platform to centralize student tracking and replace fragmented processes (paper forms, isolated reports, and manual inquiries).
+
+What was achieved (functional outcome)
+Role-based access control (admin, principal’s office, vice principal’s office, social work, student council, medical staff, etc.) was implemented.
+A comprehensive student module was created with enrollment, editing, withdrawal logic, reactivation, search, and filters.
+Modules for behavior, attitudes, BAP, and medical records were integrated, each with CRUD operations and filters.
+Attitude analytics were added to detect trends, frequency, and behavioral patterns.
+A final report system was built that consolidates data from all student modules.
+PDF generation was enabled for reports and academic records.
+User management was included (create, update, deactivate/reactivate, reset password).
+Uploading files and images to remote storage was supported.
+Navigation was designed to be responsive for mobile/tablet/desktop and to support light/dark themes.
+How it was achieved (technical section for interview)
+Frontend in Flutter with layered architecture: screens, providers, services, and models.
+State management with Provider to separate UI and business logic.
+Navigation with protected routes and automatic redirects based on session/permissions.
+Backend with Supabase for authentication, database, and file storage.
+Security implemented on two levels:
+On the frontend Permission validation by module/action.
+In the backend/DB: restrictions and functions for sensitive operations (users, passwords).
+Data persistence using filtered/paged queries to maintain performance.
+Traceability with auditing of critical operations.
+Automated reporting: aggregation of behavioral, attitude, BAP, and medical data to generate consolidated reports.
+Short script to memorize (30–45 seconds)
+“A multiplatform school app in Flutter to centralize comprehensive student management. I implemented authentication with roles and permissions, and modules for students, behavior, attitudes, BAP, and medical records. The architecture was separated into providers for state and services for logic and data access using Supabase. Additionally, we automated final reports and pedagogical records in PDF format, integrating information from all modules. The result was a more secure, traceable, and efficient system for academic decision-making and monitoring.”
+

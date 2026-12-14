@@ -1,4 +1,3 @@
-import React, { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   Book,
@@ -15,11 +14,9 @@ import { api } from "../../convex/_generated/api";
 import { formatDistanceToNow } from "date-fns";
 import BookmarkButton from "../components/BookmarkButton";
 import RatingStars from "../components/RatingStars";
-import { useUser } from "../authentication/authHooks";
 
 function NovelDetail() {
   const { id } = useParams();
-  const { user } = useUser();
 
   // Fetch novel details
   const novel = useQuery(api.novels.getById, { id });
@@ -73,6 +70,7 @@ function NovelDetail() {
             <div className="rounded-xl overflow-hidden border border-gray-700 bg-gray-800 h-96">
               {novel.cover_image_url ? (
                 <img
+                  referrerPolicy="no-referrer"
                   src={novel.cover_image_url}
                   alt={novel.title}
                   className="w-full h-full object-cover"
@@ -131,12 +129,19 @@ function NovelDetail() {
               </div>
             </div>
 
-            {novel.genre && (
+            {novel.myRole && (
+              <Link to={`/novel/${novel._id}/chapters`} className="btn btn-sm btn-outline mb-4">
+                Open in workspace
+              </Link>
+            )}
+            {(
               <div className="mb-6">
                 <div className="flex flex-wrap gap-2 mb-3">
-                  <span className="px-3 py-1 bg-gray-800 text-xs rounded-full">
-                    {novel.genre}
-                  </span>
+                  {novel.genre && (
+                    <span className="px-3 py-1 bg-gray-800 text-xs rounded-full">
+                      {novel.genre}
+                    </span>
+                  )}
                   <span className="px-3 py-1 bg-gray-800 text-xs rounded-full flex items-center">
                     <Star
                       size={14}
@@ -150,7 +155,7 @@ function NovelDetail() {
                 </div>
 
                 {/* Add the rating component */}
-                <RatingStars novelId={novel._id} />
+                {novel.published && <RatingStars novelId={novel._id} />}
               </div>
             )}
 

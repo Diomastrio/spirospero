@@ -1,0 +1,16 @@
+import { ConvexError } from "convex/values";
+
+/** User-facing message for an error thrown by a Convex function. */
+export function errorMessage(error, fallback = "Something went wrong.") {
+  if (error instanceof ConvexError) {
+    return typeof error.data === "string" ? error.data : error.data?.message ?? fallback;
+  }
+  const msg = String(error?.message ?? "");
+  // Auth errors arrive wrapped; surface the ConvexError text when present.
+  const match = msg.match(/ConvexError: ([^\n]+)/) || msg.match(/Uncaught Error: ([^\n]+)/);
+  if (match) return match[1].replace(/\s+at .*$/, "").trim();
+  if (msg.includes("InvalidSecret") || msg.includes("InvalidAccountId")) {
+    return "Invalid email or password.";
+  }
+  return fallback;
+}

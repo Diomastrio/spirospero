@@ -1,43 +1,51 @@
+import { useState } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
+import { errorMessage } from "../lib/errors";
 
 export function useLogin() {
   const { signIn } = useAuthActions();
   const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(false);
 
-  const login = async ({ email, password }) => {
+  const login = async ({ email, password, redirectTo = "/dashboard" }) => {
+    setIsLoading(true);
     try {
-      await signIn("password", { email, password, flow: "signIn" });
-      navigate("/home", { replace: true });
+      await signIn("password", { email: email.trim(), password, flow: "signIn" });
+      navigate(redirectTo, { replace: true });
     } catch (error) {
-      toast.error("Invalid credentials");
+      toast.error(errorMessage(error, "Invalid email or password."));
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return { login, isLoading: false };
+  return { login, isLoading };
 }
 
+/**
+ * Current user + auth state. `isLoading` stays true until Convex Auth has
+ * restored the saved session, so protected pages never bounce a signed-in
+ * user to /login on refresh.
+ */
 export function useUser() {
-  const user = useQuery(api.users?.current); // Optional chaining to prevent crash if not generated
+  const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
+  const user = useQuery(api.users.current, isAuthenticated ? {} : "skip");
+  const isLoading = authLoading || (isAuthenticated && user === undefined);
+  const active = user && !user.disabled ? user : null;
 
   return {
-    isLoading: user === undefined,
-    user,
-    isAuthenticated: !!user,
-    isAdmin: user?.isAdmin || user?.role === "admin",
-    isSuperuser: user?.role === "superuser",
+    isLoading,
+    user: active,
+    isAuthenticated: !!active,
+    isSuperuser: !!active?.isSuperuser,
+    canWrite: !!active?.canWrite,
+    // kept for older components
+    isAdmin: !!active?.canWrite,
   };
-}
-
-export function useUpdateUser() {
-  const updateUser = async () => {
-    toast.error("Update user not yet implemented");
-  };
-
-  return { updateUser, isUpdating: false };
 }
 
 export function useLogout() {
@@ -55,33 +63,26 @@ export function useLogout() {
 export function useSignup() {
   const { signIn } = useAuthActions();
   const navigate = useNavigate();
+  const [isLoading, setIsLoading] = useState(false);
 
-  const signup = async ({ email, password, nickname, role }) => {
+  // Only email, name and password are sent: roles are assigned on the server.
+  const signup = async ({ email, password, nickname }) => {
+    setIsLoading(true);
     try {
       await signIn("password", {
-        email,
+        email: email.trim().toLowerCase(),
         password,
-        name: nickname,
-        role,
-        isAdmin: role === "admin",
+        name: nickname.trim(),
         flow: "signUp",
       });
-      toast.success("Account created successfully!");
+      toast.success("Account created!");
       navigate("/dashboard", { replace: true });
     } catch (error) {
-      toast.error("Error creating account!");
+      toast.error(errorMessage(error, "Couldn't create the account."));
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  return { signup, isLoading: false };
-}
-
-export function useGoogleLogin() {
-  const { signIn } = useAuthActions();
-
-  const googleLogin = async () => {
-    toast.error("Google Auth is temporarily disabled");
-  };
-
-  return { googleLogin, isLoading: false };
+  return { signup, isLoading };
 }

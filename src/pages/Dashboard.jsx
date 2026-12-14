@@ -1,294 +1,176 @@
-import React, { useState, useEffect } from "react";
-import { Book, Edit, Trash2, Plus, Loader, BookCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useConvex } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import {
-  useUserNovels,
-  useDeleteNovel,
-  usePublishNovel,
-} from "../services/novelHooks";
 import { formatDistanceToNow } from "date-fns";
+import {
+  Book,
+  BookCheck,
+  FileUp,
+  Loader,
+  Paintbrush,
+  Plus,
+  Ruler,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useUser } from "../authentication/authHooks";
+import { useDeleteNovel, useMyProjects, usePublishNovel } from "../services/novelHooks";
 
-const NovelNestDashboard = () => {
-  const { novels, isLoading, isError } = useUserNovels();
-  const { deleteNovel, isLoading: isDeleting } = useDeleteNovel();
-  const { publishNovel, isPublishing } = usePublishNovel();
-
-  // State to store word counts and chapter counts
-  const [wordCounts, setWordCounts] = useState({});
-  const [totalChapters, setTotalChapters] = useState(0);
-  const [showWordCountDetails, setShowWordCountDetails] = useState(false);
-
-  const convex = useConvex();
-
-  // Calculate word counts when novels data changes
-  useEffect(() => {
-    async function calculateWordCounts() {
-      if (!novels || novels.length === 0) {
-        setWordCounts({});
-        setTotalChapters(0);
-        return;
-      }
-
-      let novelWordCounts = {};
-      let chapterCount = 0;
-
-      // Process each novel sequentially
-      for (const novel of novels) {
-        try {
-          const chapters = await convex.query(api.chapters.getByNovel, {
-            novel_id: novel._id,
-          });
-
-          if (chapters) {
-            chapterCount += chapters.length;
-            // Calculate total words for this novel
-            const novelWords = chapters.reduce(
-              (sum, chapter) =>
-                sum +
-                (chapter.content?.split(/\s+/).filter(Boolean).length || 0),
-              0,
-            );
-            novelWordCounts[novel._id] = {
-              title: novel.title,
-              wordCount: novelWords,
-            };
-          }
-        } catch (error) {
-          console.error(
-            `Error fetching chapters for novel ${novel._id}:`,
-            error,
-          );
-        }
-      }
-
-      setWordCounts(novelWordCounts);
-      setTotalChapters(chapterCount);
-    }
-
-    calculateWordCounts();
-  }, [novels]);
-
-  // Calculate total word count
-  const totalWordCount = Object.values(wordCounts).reduce(
-    (sum, novel) => sum + novel.wordCount,
-    0,
+function ProjectCard({ novel, owned, onDelete, onPublish }) {
+  return (
+    <div className="flex flex-col md:flex-row md:items-center gap-4 p-4 border border-base-300 rounded-xl hover:border-primary/60 transition-colors bg-base-100">
+      <Link to={`/novel/${novel._id}/chapters`} className="flex items-center gap-4 flex-1 min-w-0">
+        <div className="h-16 w-12 rounded overflow-hidden bg-base-300 shrink-0 flex items-center justify-center">
+          {novel.cover_image_url ? (
+            <img src={novel.cover_image_url} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+          ) : (
+            <Book size={22} className="opacity-50" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold truncate">{novel.title}</h3>
+          <p className="text-sm opacity-70">
+            {novel.chapterCount} chapters · {novel.wordCount.toLocaleString()} words · edited{" "}
+            {formatDistanceToNow(novel.lastEditedAt, { addSuffix: true })}
+          </p>
+          <div className="flex gap-1 mt-1">
+            {novel.published && <span className="badge badge-success badge-sm">Published</span>}
+            {!owned && (
+              <span className="badge badge-outline badge-sm capitalize">
+                {novel.myRole} · {novel.owner_name}
+              </span>
+            )}
+            {novel.genre && <span className="badge badge-ghost badge-sm">{novel.genre}</span>}
+          </div>
+        </div>
+      </Link>
+      {owned && (
+        <div className="flex gap-1">
+          <button className="btn btn-ghost btn-sm" onClick={() => onPublish(novel)}>
+            <BookCheck size={16} /> {novel.published ? "Unpublish" : "Publish"}
+          </button>
+          <button className="btn btn-ghost btn-sm text-error" onClick={() => onDelete(novel)} aria-label={`Delete ${novel.title}`}>
+            <Trash2 size={16} />
+          </button>
+        </div>
+      )}
+    </div>
   );
+}
 
-  // Toggle word count details
-  const toggleWordCountDetails = () => {
-    setShowWordCountDetails((prev) => !prev);
-  };
+export default function Dashboard() {
+  const { user, canWrite, isSuperuser } = useUser();
+  const { owned, shared, isLoading } = useMyProjects();
+  const { deleteNovel } = useDeleteNovel();
+  const { publishNovel } = usePublishNovel();
 
-  const handleDeleteNovel = (id) => {
-    if (
-      confirm(
-        "Are you sure you want to delete this novel? This action cannot be undone.",
-      )
-    ) {
-      deleteNovel(id);
-    }
-  };
+  const all = [...owned, ...shared];
+  const totalWords = all.reduce((s, n) => s + n.wordCount, 0);
+  const totalChapters = all.reduce((s, n) => s + n.chapterCount, 0);
 
-  const handlePublishNovel = (id, published) => {
-    publishNovel({ id, published });
+  const onDelete = (novel) => {
+    const typed = prompt(`This permanently deletes “${novel.title}”, its chapters and history.\nType the title to confirm:`);
+    if (typed !== null && typed.trim() === novel.title.trim()) deleteNovel(novel._id);
+    else if (typed !== null) alert("Title didn't match — nothing was deleted.");
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main className="flex-1 p-4 sm:p-6 md:p-8">
-        <div className="container mx-auto max-w-6xl">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-            <h1 className="text-2xl sm:text-3xl font-bold">Your Dashboard</h1>
-            <Link
-              to="/create-novel"
-              className="flex items-center px-4 py-2 rounded bg-primary text-primary-content hover:bg-primary-focus text-sm sm:text-base whitespace-nowrap"
-            >
-              <Plus size={18} className="mr-2" />
-              Add New Novel
-            </Link>
-          </div>
-
-          {/* Tabs */}
-          <div className="flex space-x-4 sm:space-x-6 border-b border-gray-800 mb-6 sm:mb-8 overflow-x-auto pb-1">
-            <button className="pb-3 sm:pb-4 border-b-2 border-primary font-medium whitespace-nowrap px-1">
-              Novels
-            </button>
-            <button className="pb-3 sm:pb-4 opacity-70 whitespace-nowrap px-1">
-              Chapters
-            </button>
-          </div>
-
-          {/* Content */}
+    <main className="min-h-screen p-4 sm:p-8">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-2xl font-bold mb-2">Manage Novels</h2>
-            <p className="mb-8">
-              Create, edit, or delete novels from your collection.
-            </p>
-
-            {/* Novel List */}
-            {isLoading ? (
-              <div className="flex justify-center items-center py-12">
-                <Loader className="animate-spin mr-2" />
-                <span>Loading your novels...</span>
-              </div>
-            ) : isError ? (
-              <div className="p-4 bg-red-100 border border-red-300 text-red-700 rounded-md">
-                Error loading novels. Please try again.
-              </div>
-            ) : novels?.length === 0 ? (
-              <div className="text-center py-8 sm:py-12 border-2 border-dashed border-gray-600 rounded-lg px-4">
-                <Book size={36} className="mx-auto mb-4 opacity-50" />
-                <h3 className="text-lg sm:text-xl font-medium mb-2">
-                  No Novels Yet
-                </h3>
-                <p className="mb-4">You haven't created any novels yet.</p>
-                <Link
-                  to="/create-novel"
-                  className="btn btn-primary btn-sm sm:btn-md"
-                >
-                  Create Your First Novel
+            <h1 className="text-3xl font-bold">Welcome back{user?.name ? `, ${user.name}` : ""}</h1>
+            <p className="opacity-70">Your projects and the ones shared with you.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canWrite && (
+              <>
+                <Link to="/create-novel" className="btn btn-primary">
+                  <Plus size={18} /> New project
                 </Link>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {novels.map((novel) => (
-                  <div
-                    key={novel._id}
-                    className="flex flex-col md:flex-row justify-between items-start md:items-center p-4 border border-gray-700 rounded-lg hover:border-gray-500 transition-all gap-4"
-                  >
-                    <div className="flex items-center w-full md:w-auto">
-                      <div className="h-16 w-12 mr-4 overflow-hidden rounded flex-shrink-0">
-                        {novel.cover_image_url ? (
-                          <img
-                            src={novel.cover_image_url}
-                            alt={novel.title}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="h-full w-full bg-gray-700 flex items-center justify-center">
-                            <Book size={24} className="opacity-50" />
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="text-xl font-medium">{novel.title}</h3>
-                        <p className="text-gray-400 text-sm">
-                          {novel.status} • Updated{" "}
-                          {formatDistanceToNow(
-                            new Date(novel.updated_at || novel._creationTime),
-                            {
-                              addSuffix: true,
-                            },
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2 w-full md:w-auto justify-start md:justify-end">
-                      <Link
-                        to={`/novel/${novel._id}/chapters`}
-                        className="flex items-center px-3 py-1.5 rounded hover:bg-gray-800 text-sm"
-                      >
-                        <Book className="mr-1" size={16} />
-                        Chapters
-                      </Link>
-                      <Link
-                        to={`/novel/${novel._id}/edit`}
-                        className="flex items-center px-3 py-1.5 rounded hover:bg-gray-800 text-sm"
-                      >
-                        <Edit className="mr-1" size={16} />
-                        Edit
-                      </Link>
-                      <button
-                        className="flex items-center px-3 py-1.5 rounded hover:bg-gray-800 text-sm"
-                        disabled={isPublishing}
-                        onClick={() =>
-                          handlePublishNovel(novel._id, !novel.published)
-                        }
-                      >
-                        <BookCheck className="mr-1" size={16} />
-                        {novel.published ? "Unpublish" : "Publish"}
-                      </button>
-                      <button
-                        className="flex items-center px-3 py-1.5 rounded hover:bg-gray-800 text-sm"
-                        onClick={() => handleDeleteNovel(novel._id)}
-                        disabled={isDeleting}
-                      >
-                        <Trash2 className="mr-1" size={16} />
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                <Link to="/import-doc" className="btn">
+                  <FileUp size={18} /> Import manuscript
+                </Link>
+              </>
+            )}
+            {isSuperuser && (
+              <Link to="/admin" className="btn btn-outline">
+                <ShieldCheck size={18} /> Admin
+              </Link>
             )}
           </div>
+        </div>
 
-          {/* Add this after the novel list section */}
-          <div className="mt-8 sm:mt-12 p-4 sm:p-6 border border-gray-700 rounded-lg bg-base-200">
-            <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">
-              Your Writing Stats
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-              <div className="bg-base-100 p-4 sm:p-5 rounded-lg">
-                <h3 className="text-primary font-medium mb-1 text-sm sm:text-base">
-                  Total Words
-                </h3>
-                <div className="flex flex-col">
-                  <p className="text-2xl sm:text-3xl font-bold">
-                    {totalWordCount.toLocaleString()}
-                  </p>
-                  <button
-                    onClick={toggleWordCountDetails}
-                    className="text-xs text-primary mt-2 underline self-start"
-                  >
-                    {showWordCountDetails ? "Hide breakdown" : "Show breakdown"}
-                  </button>
-
-                  {showWordCountDetails && (
-                    <div className="mt-3 space-y-2 max-h-48 overflow-y-auto text-sm">
-                      {Object.values(wordCounts)
-                        .sort((a, b) => b.wordCount - a.wordCount)
-                        .map((novel) => (
-                          <div
-                            key={novel.title}
-                            className="flex justify-between border-b border-base-300 pb-1"
-                          >
-                            <span className="truncate mr-2 max-w-[150px]">
-                              {novel.title}
-                            </span>
-                            <span className="font-medium">
-                              {novel.wordCount.toLocaleString()}
-                            </span>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="bg-base-100 p-4 sm:p-5 rounded-lg">
-                <h3 className="text-primary font-medium mb-1 text-sm sm:text-base">
-                  Published Novels
-                </h3>
-                <p className="text-2xl sm:text-3xl font-bold">
-                  {novels?.filter((n) => n.published).length || 0}
-                </p>
-              </div>
-              <div className="bg-base-100 p-4 sm:p-5 rounded-lg sm:col-span-2 lg:col-span-1">
-                <h3 className="text-primary font-medium mb-1 text-sm sm:text-base">
-                  Total Chapters
-                </h3>
-                <p className="text-2xl sm:text-3xl font-bold">
-                  {totalChapters}
-                </p>
-              </div>
-            </div>
+        <div className="stats stats-vertical sm:stats-horizontal shadow w-full mb-8 bg-base-200">
+          <div className="stat">
+            <div className="stat-title">Projects</div>
+            <div className="stat-value">{all.length}</div>
+            <div className="stat-desc">{shared.length} shared with you</div>
+          </div>
+          <div className="stat">
+            <div className="stat-title">Chapters</div>
+            <div className="stat-value">{totalChapters}</div>
+          </div>
+          <div className="stat">
+            <div className="stat-title">Words written</div>
+            <div className="stat-value">{totalWords.toLocaleString()}</div>
+            <div className="stat-desc">≈ {Math.ceil(totalWords / 250).toLocaleString()} manuscript pages</div>
           </div>
         </div>
-      </main>
-    </div>
-  );
-};
 
-export default NovelNestDashboard;
+        <div className="grid sm:grid-cols-2 gap-3 mb-8">
+          <Link to="/formats" className="flex items-center gap-3 p-4 rounded-xl bg-base-200 hover:bg-base-300">
+            <Paintbrush className="text-primary" />
+            <div>
+              <div className="font-semibold">Formatting presets</div>
+              <div className="text-sm opacity-70">Save chapter styles, reuse them, share them</div>
+            </div>
+          </Link>
+          <Link to="/publish" className="flex items-center gap-3 p-4 rounded-xl bg-base-200 hover:bg-base-300">
+            <Ruler className="text-primary" />
+            <div>
+              <div className="font-semibold">Publishing guide</div>
+              <div className="text-sm opacity-70">Page counts & trim sizes by book type and genre</div>
+            </div>
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <Loader className="animate-spin mr-2" /> Loading your projects…
+          </div>
+        ) : (
+          <>
+            <section className="mb-10">
+              <h2 className="text-xl font-bold mb-3">My projects</h2>
+              {owned.length === 0 ? (
+                <div className="text-center py-10 border-2 border-dashed border-base-300 rounded-xl">
+                  <Book size={36} className="mx-auto mb-3 opacity-50" />
+                  <p className="mb-4">You haven't started a project yet.</p>
+                  {canWrite && (
+                    <Link to="/create-novel" className="btn btn-primary btn-sm">Create your first project</Link>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {owned.map((n) => (
+                    <ProjectCard key={n._id} novel={n} owned onDelete={onDelete} onPublish={(x) => publishNovel({ id: x._id, published: !x.published })} />
+                  ))}
+                </div>
+              )}
+            </section>
+            <section>
+              <h2 className="text-xl font-bold mb-3 flex items-center gap-2"><Users size={20} /> Shared with me</h2>
+              {shared.length === 0 ? (
+                <p className="opacity-70 text-sm">When someone adds you as a co-author, their project shows up here.</p>
+              ) : (
+                <div className="space-y-3">
+                  {shared.map((n) => <ProjectCard key={n._id} novel={n} />)}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

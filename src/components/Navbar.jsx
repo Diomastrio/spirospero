@@ -1,11 +1,7 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
-  Search,
   Bell,
-  Moon,
   UserRoundPen,
-  BookOpen,
-  PenLine,
   LogOut,
   Menu,
   X,
@@ -23,8 +19,21 @@ import ThemeSelector from "./ThemeSelector";
 import { useUser, useLogout } from "../authentication/authHooks";
 import { useThemeStore } from "../store/useThemeStore";
 
+function readTimerPreferences() {
+  try {
+    const savedDuration = parseInt(localStorage.getItem("timerDurationMinutes"), 10);
+    const savedMessage = localStorage.getItem("timerMessage");
+    return {
+      durationSeconds: savedDuration > 0 ? savedDuration * 60 : undefined,
+      message: savedMessage || undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
 export default function Navbar() {
-  const { user, isAdmin } = useUser();
+  const { user, canWrite, isSuperuser } = useUser();
   const { logout } = useLogout();
   const { theme } = useThemeStore();
   const location = useLocation();
@@ -33,11 +42,14 @@ export default function Navbar() {
   const DEFAULT_DURATION_MINUTES = 20;
   const DEFAULT_MESSAGE = "Time's up!";
 
+  // Saved timer preferences (read once on mount)
+  const [savedPrefs] = useState(readTimerPreferences);
+
   // Timer state
   const [timerActive, setTimerActive] = useState(false);
   const [timerPaused, setTimerPaused] = useState(false);
   const [timerDuration, setTimerDuration] = useState(
-    DEFAULT_DURATION_MINUTES * 60
+    savedPrefs.durationSeconds ?? DEFAULT_DURATION_MINUTES * 60
   );
   const [remainingTime, setRemainingTime] = useState(timerDuration);
   const [showTimerDisplay, setShowTimerDisplay] = useState(false);
@@ -50,13 +62,10 @@ export default function Navbar() {
   const [modalMessage, setModalMessage] = useState(DEFAULT_MESSAGE);
 
   // Custom message and toast visibility state
-  const [timerMessage, setTimerMessage] = useState(DEFAULT_MESSAGE);
+  const [timerMessage, setTimerMessage] = useState(
+    savedPrefs.message ?? DEFAULT_MESSAGE
+  );
   const [showToast, setShowToast] = useState(false);
-
-  // Load saved preferences on component mount
-  useEffect(() => {
-    loadTimerPreferences();
-  }, []);
 
   // Save timer preferences to localStorage
   const saveTimerPreferences = (duration, message) => {
@@ -68,26 +77,7 @@ export default function Navbar() {
     }
   };
 
-  // Load timer preferences from localStorage
-  const loadTimerPreferences = () => {
-    try {
-      const savedDuration = localStorage.getItem("timerDurationMinutes");
-      const savedMessage = localStorage.getItem("timerMessage");
 
-      if (savedDuration) {
-        const durationMinutes = parseInt(savedDuration, 10);
-        const durationSeconds = durationMinutes * 60;
-        setTimerDuration(durationSeconds);
-        setRemainingTime(durationSeconds);
-      }
-
-      if (savedMessage) {
-        setTimerMessage(savedMessage);
-      }
-    } catch (error) {
-      console.error("Error loading timer preferences:", error);
-    }
-  };
 
   // Save default theme to localStorage
   const saveDefaultTheme = () => {
@@ -236,30 +226,34 @@ export default function Navbar() {
           </Link>
           {user && (
             <Link
-              to={isAdmin ? "/dashboard" : "/publish"}
-              className={`text-primary hover:opacity-80 ${isActive(
-                isAdmin ? "/dashboard" : "/publish"
-              )}`}
+              to="/dashboard"
+              className={`text-primary hover:opacity-80 ${isActive("/dashboard")}`}
             >
-              {isAdmin ? "Dashboard" : "Publish"}
+              Dashboard
             </Link>
           )}
-          {user?.role === "superuser" && (
+          {user && (
             <Link
-              to="/superuser"
-              className={`text-primary hover:opacity-80 ${isActive("/superuser")}`}
+              to="/publish"
+              className={`text-primary hover:opacity-80 ${isActive("/publish")}`}
             >
-              Superuser
+              Publishing Guide
             </Link>
           )}
-          {isAdmin && (
+          {canWrite && (
             <Link
-              to="/import-doc"
-              className={`text-primary hover:opacity-80 ${isActive(
-                "/import-doc"
-              )}`}
+              to="/formats"
+              className={`text-primary hover:opacity-80 ${isActive("/formats")}`}
             >
-              Import Novel
+              Formats
+            </Link>
+          )}
+          {isSuperuser && (
+            <Link
+              to="/admin"
+              className={`text-primary hover:opacity-80 ${isActive("/admin")}`}
+            >
+              Admin
             </Link>
           )}
         </div>
@@ -371,22 +365,38 @@ export default function Navbar() {
             </Link>
             {user && (
               <Link
-                to={isAdmin ? "/dashboard" : "/publish"}
+                to="/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`text-primary hover:opacity-80 ${isActive(
-                  isAdmin ? "/dashboard" : "/publish"
-                )}`}
+                className={`text-primary hover:opacity-80 ${isActive("/dashboard")}`}
               >
-                {isAdmin ? "Dashboard" : "Publish"}
+                Dashboard
               </Link>
             )}
-            {user?.role === "superuser" && (
+            {user && (
               <Link
-                to="/superuser"
+                to="/publish"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`text-primary hover:opacity-80 ${isActive("/superuser")}`}
+                className={`text-primary hover:opacity-80 ${isActive("/publish")}`}
               >
-                Superuser
+                Publishing Guide
+              </Link>
+            )}
+            {canWrite && (
+              <Link
+                to="/formats"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-primary hover:opacity-80 ${isActive("/formats")}`}
+              >
+                Formats
+              </Link>
+            )}
+            {isSuperuser && (
+              <Link
+                to="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`text-primary hover:opacity-80 ${isActive("/admin")}`}
+              >
+                Admin
               </Link>
             )}
             <div className="flex items-center space-x-4 pt-2 border-t border-gray-700">

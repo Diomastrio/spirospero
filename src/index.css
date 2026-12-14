@@ -34,24 +34,6 @@
   color: hsl(var(--p) / var(--tw-text-opacity, 1)) !important;
 }
 
-/* Add to your CSS */
-.focus-mode-transition {
-  transition: all 0.3s ease-in-out;
-}
-
-.focus-mode textarea {
-  background-color: var(--bg-base-100);
-}
-
-/* Optional: Auto-hide toolbar in focus mode */
-.focus-mode-toolbar {
-  opacity: 0.2;
-  transition: opacity 0.3s ease;
-}
-.focus-mode-toolbar:hover {
-  opacity: 1;
-}
-
 /* Example for OpenDyslexic */
 @font-face {
   font-family: "OpenDyslexic";
@@ -63,3 +45,113 @@
 }
 
 /* You might want to add bold, italic versions too */
+
+/* ---------- Chapter document styles (editor, reader and print) ---------- */
+.doc-content {
+  font-family: var(--doc-font, Georgia, serif);
+  font-size: var(--doc-size, 12pt);
+  line-height: var(--doc-line, 1.5);
+  color: var(--doc-color, inherit);
+  overflow-wrap: break-word;
+}
+.doc-content:focus { outline: none; }
+.doc-content p {
+  margin: 0 0 var(--doc-para, 0);
+  text-indent: var(--doc-indent, 1.5em);
+  text-align: var(--doc-align, left);
+  min-height: 1em;
+}
+/* Book convention: no indent on the first paragraph after a heading or break */
+.doc-content > p:first-child,
+.doc-content h1 + p, .doc-content h2 + p, .doc-content h3 + p,
+.doc-content hr + p, .doc-content .page-break + p,
+.doc-content li p, .doc-content td p, .doc-content th p, .doc-content blockquote p {
+  text-indent: 0;
+}
+.doc-content h1, .doc-content h2, .doc-content h3, .doc-content h4 {
+  font-family: var(--doc-heading-font, var(--doc-font));
+  text-align: var(--doc-heading-align, center);
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 1.2em 0 0.8em;
+}
+.doc-content h1 { font-size: calc(1em * var(--doc-h1-scale, 1.8)); }
+.doc-content h2 { font-size: calc(1em * (1 + (var(--doc-h1-scale, 1.8) - 1) * 0.6)); }
+.doc-content h3 { font-size: calc(1em * (1 + (var(--doc-h1-scale, 1.8) - 1) * 0.35)); }
+.doc-content h4 { font-size: 1em; }
+.doc-content p.doc-title, .doc-content p[data-style="title"] { font-size: 2.4em; text-indent: 0; }
+.doc-content ul { list-style: disc; padding-left: 1.6em; margin: 0.4em 0; }
+.doc-content ol { list-style: decimal; padding-left: 1.6em; margin: 0.4em 0; }
+.doc-content ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
+.doc-content ul[data-type="taskList"] li { display: flex; gap: 0.5em; align-items: flex-start; }
+.doc-content ul[data-type="taskList"] li > label { margin-top: 0.2em; }
+.doc-content blockquote {
+  border-left: 3px solid currentColor;
+  opacity: 0.85;
+  margin: 0.8em 0;
+  padding-left: 1em;
+  font-style: italic;
+}
+.doc-content a { color: #2563eb; text-decoration: underline; }
+.doc-content code { font-family: "Courier New", monospace; background: rgba(127,127,127,.15); padding: 0 .2em; border-radius: 3px; }
+.doc-content pre { background: rgba(127,127,127,.12); padding: .8em 1em; border-radius: 6px; font-family: "Courier New", monospace; white-space: pre-wrap; }
+.doc-content img { max-width: 100%; height: auto; display: block; margin: 0.8em auto; }
+.doc-content img.ProseMirror-selectednode { outline: 3px solid #3b82f6; }
+.doc-content hr {
+  border: none;
+  margin: 1.2em 0;
+  text-align: center;
+  height: auto;
+  overflow: visible;
+}
+.doc-content hr::after { content: var(--doc-scene-break, "* * *"); letter-spacing: 0.4em; }
+.doc-content table { border-collapse: collapse; width: 100%; margin: 0.8em 0; table-layout: fixed; }
+.doc-content td, .doc-content th { border: 1px solid rgba(127,127,127,.5); padding: 0.3em 0.5em; vertical-align: top; position: relative; }
+.doc-content th { font-weight: 700; background: rgba(127,127,127,.12); }
+.doc-content .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgba(59,130,246,.18); pointer-events: none; }
+.doc-content .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: #3b82f6; pointer-events: none; }
+.doc-content mark { padding: 0 0.05em; border-radius: 2px; }
+.doc-content .page-break {
+  border-top: 1px dashed rgba(127,127,127,.6);
+  margin: 1.5em 0;
+  position: relative;
+  height: 0;
+}
+.doc-content .page-break::after {
+  content: "Page break";
+  position: absolute; left: 50%; top: -0.7em; transform: translateX(-50%);
+  font: 11px system-ui, sans-serif; padding: 0 .5em; background: inherit; opacity: .6;
+}
+.doc-dropcap > p:first-of-type::first-letter {
+  float: left;
+  font-size: 3.4em;
+  line-height: 0.85;
+  padding: 0.05em 0.08em 0 0;
+  font-family: var(--doc-heading-font, var(--doc-font));
+}
+.doc-hyphenate p { hyphens: auto; -webkit-hyphens: auto; }
+
+/* Editor-only chrome */
+.doc-page {
+  background: #fff;
+  color: #1f2328;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2), 0 0 0 1px rgba(0,0,0,.05);
+  margin: 0 auto;
+  transform-origin: top center;
+}
+.doc-page .ProseMirror { min-height: 60vh; }
+.doc-page .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left; height: 0; pointer-events: none; color: #9ca3af; text-indent: 0;
+}
+.doc-page .search-hit { background: #fde68a; }
+.doc-page .search-hit-current { background: #f59e0b; }
+.doc-page .comment-quote { background: rgba(250, 204, 21, .35); }
+
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0; }
+  .doc-content .page-break { border: none; break-after: page; }
+  .doc-content .page-break::after { content: none; }
+}

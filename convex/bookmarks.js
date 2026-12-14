@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { canReadNovel } from "./lib/access";
 
 export const create = mutation({
   args: { novel_id: v.id("novels") },
@@ -14,6 +15,9 @@ export const create = mutation({
       .first();
       
     if (existing) return existing._id;
+    if (!(await canReadNovel(ctx, await ctx.db.get(args.novel_id)))) {
+      throw new Error("Novel not found");
+    }
     return await ctx.db.insert("bookmarks", {
       novel_id: args.novel_id,
       user_id: userId,
@@ -47,15 +51,14 @@ export const getByUser = query({
     const bookmarks = await ctx.db
       .query("bookmarks")
       .withIndex("by_user", (q) => q.eq("user_id", userId))
-      .collect();
-      
-    // Join novels
-    return Promise.all(
-      bookmarks.map(async (b) => {
-        const novel = await ctx.db.get(b.novel_id);
-        return { ...b, novels: novel }; // supabase joined as bookmarks[...].novels
-      })
-    );
+      .take(500);
+
+    const out = [];
+    for (const b of bookmarks) {
+      const novel = await ctx.db.get(b.novel_id);
+      if (novel && (await canReadNovel(ctx, novel))) out.push({ ...b, novels: novel });
+    }
+    return out;
   },
 });
 

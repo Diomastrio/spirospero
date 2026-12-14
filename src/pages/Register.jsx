@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useSignup } from "../authentication/authHooks";
 
 const RegisterPage = () => {
@@ -14,7 +14,6 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
 
   const { signup, isLoading } = useSignup();
 
@@ -37,9 +36,12 @@ const RegisterPage = () => {
       return;
     }
 
-    // Validate password requirements (can add more complex validation)
-    if (formData.password.length < 8) {
-      setError("Password must be at least 8 characters");
+    if (
+      formData.password.length < 8 ||
+      !/[a-zA-Z]/.test(formData.password) ||
+      !/\d/.test(formData.password)
+    ) {
+      setError("Password must be at least 8 characters with letters and numbers");
       return;
     }
 
@@ -48,7 +50,6 @@ const RegisterPage = () => {
       nickname: formData.nickname,
       email: formData.email,
       password: formData.password,
-      role: "normal", // Default role for new users
     });
   };
 
@@ -59,7 +60,9 @@ const RegisterPage = () => {
           <h2 className="text-2xl font-bold text-center text-primary mb-2">
             Create Account
           </h2>
-          <p className="text-center mb-8">Join our community today</p>
+          <p className="text-center mb-8 text-sm opacity-80">
+            Sign-up is by invitation. Use the email address the admin invited.
+          </p>
 
           <form onSubmit={handleSubmit}>
             <div className="space-y-6">
@@ -200,14 +203,7 @@ const RegisterPage = () => {
                 </div>
                 <div className="ml-3 text-sm">
                   <label htmlFor="terms" className="font-medium">
-                    I agree to the{" "}
-                    <a href="#" className="text-blue-600 hover:text-blue-500">
-                      Terms of Service
-                    </a>{" "}
-                    and{" "}
-                    <a href="#" className="text-blue-600 hover:text-blue-500">
-                      Privacy Policy
-                    </a>
+                    I agree to keep shared drafts private
                   </label>
                 </div>
               </div>
@@ -232,19 +228,6 @@ const RegisterPage = () => {
             </div>
           </form>
 
-          <div className="mt-6">
-            <div className="relative">
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2">Or continue with</span>
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <button className="w-full inline-flex justify-center py-2 px-4 border border-primary rounded-md shadow-sm text-sm font-medium hover:opacity-80 focus:outline-none">
-                Google
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="px-6 py-4 border-t border-primary flex justify-center">

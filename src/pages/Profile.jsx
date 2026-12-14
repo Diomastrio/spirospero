@@ -1,268 +1,75 @@
-import React, { useState } from "react";
-import {
-  User,
-  Mail,
-  ArrowLeft,
-  Edit,
-  Save,
-  Loader,
-  AlertTriangle,
-} from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { useUser, useUpdateUser, useLogout } from "../authentication/authHooks";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useMutation } from "convex/react";
+import { ArrowLeft, LogOut, Mail, Save, User } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { api } from "../../convex/_generated/api";
+import { useLogout, useUser } from "../authentication/authHooks";
+import { errorMessage } from "../lib/errors";
 
-const Profile = () => {
-  const { user, isLoading: userLoading } = useUser();
-  const { updateUser, isUpdating } = useUpdateUser();
+const ROLE_LABEL = { superuser: "Admin", writer: "Writer", reader: "Reader" };
+
+export default function Profile() {
+  const { user } = useUser();
   const { logout } = useLogout();
-  const navigate = useNavigate();
+  const updateProfile = useMutation(api.users.updateProfile);
+  const [name, setName] = useState(user?.name ?? "");
+  const [saving, setSaving] = useState(false);
 
-  const [isEditing, setIsEditing] = useState(false);
-  const [nickname, setNickname] = useState("");
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  // Initialize nickname when user data loads
-  React.useEffect(() => {
-    if (user) {
-      setNickname(user.nickname || "");
-    }
-  }, [user]);
-
-  const handleUpdateProfile = (e) => {
+  const save = async (e) => {
     e.preventDefault();
-    updateUser({ nickname });
-    setIsEditing(false);
-  };
-
-  const handleLogout = () => {
-    logout();
-  };
-
-  const handleDeleteAccount = async () => {
-    if (deleteConfirmInput !== user.nickname) {
-      toast.error("Nickname doesn't match");
-      return;
-    }
-
+    setSaving(true);
     try {
-      setIsDeleting(true);
-      // Wait for Convex Auth API account deletion
-      toast.error("Account deletion is temporarily disabled.");
-      setIsDeleting(false);
-    } catch (error) {
-      toast.error(error.message || "Failed to delete account");
+      await updateProfile({ name });
+      toast.success("Profile updated");
+    } catch (err) {
+      toast.error(errorMessage(err, "Couldn't update profile"));
     } finally {
-      setIsDeleting(false);
-      setShowDeleteConfirm(false);
+      setSaving(false);
     }
   };
-
-  if (userLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader className="animate-spin mr-2" />
-        <span>Loading profile...</span>
-      </div>
-    );
-  }
-
-  if (!user) {
-    navigate("/login");
-    return null;
-  }
 
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
-        <div className="mb-8">
-          <Link
-            to="/browse"
-            className="flex items-center text-primary hover:underline"
-          >
-            <ArrowLeft size={18} className="mr-2" />
-            Back to Browse
-          </Link>
-        </div>
-
-        <div className="bg-base-200 rounded-xl p-8 shadow-lg">
-          <div className="flex items-center mb-8">
-            <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center mr-5">
+      <div className="max-w-2xl mx-auto">
+        <Link to="/dashboard" className="flex items-center text-primary hover:underline mb-8 w-fit">
+          <ArrowLeft size={18} className="mr-2" /> Dashboard
+        </Link>
+        <div className="bg-base-200 rounded-xl p-8 shadow-lg space-y-8">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center">
               <User size={32} className="text-primary" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold">Your Profile</h1>
-              <p className="opacity-70">Manage your personal information</p>
+              <h1 className="text-2xl font-bold">Your profile</h1>
+              <span className="badge badge-primary badge-sm">{ROLE_LABEL[user?.role] ?? "Writer"}</span>
             </div>
           </div>
 
-          {/* Profile Information */}
-          <div className="mb-10">
-            <h2 className="text-xl font-semibold mb-4">Profile Information</h2>
-            <div className="bg-base-100 rounded-lg p-6">
-              {isEditing ? (
-                <form onSubmit={handleUpdateProfile}>
-                  <div className="mb-4">
-                    <label
-                      htmlFor="nickname"
-                      className="block text-sm font-medium mb-2"
-                    >
-                      Nickname
-                    </label>
-                    <input
-                      id="nickname"
-                      type="text"
-                      value={nickname}
-                      onChange={(e) => setNickname(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-                      required
-                    />
-                  </div>
-                  <div className="flex justify-end space-x-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEditing(false);
-                        setNickname(user.nickname || "");
-                      }}
-                      className="btn btn-ghost"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isUpdating}
-                      className="btn btn-primary"
-                    >
-                      {isUpdating ? (
-                        <>
-                          <Loader size={16} className="animate-spin mr-2" />
-                          Saving...
-                        </>
-                      ) : (
-                        <>
-                          <Save size={16} className="mr-2" />
-                          Save Changes
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div>
-                  <div className="flex justify-between items-center mb-6">
-                    <div className="flex items-center space-x-2">
-                      <User size={18} className="opacity-70" />
-                      <span className="font-medium">Nickname</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="mr-3">{user.nickname || "Not set"}</span>
-                      <button
-                        onClick={() => setIsEditing(true)}
-                        className="p-2 hover:bg-base-300 rounded-md transition-colors"
-                      >
-                        <Edit size={16} />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Mail size={18} className="opacity-70" />
-                    <span className="font-medium">Email</span>
-                    <span className="ml-auto">{user.email}</span>
-                  </div>
-                </div>
-              )}
+          <form onSubmit={save} className="space-y-4">
+            <label className="form-control">
+              <span className="label-text font-medium mb-1">Display name (shown to co-authors and readers)</span>
+              <input className="input input-bordered" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <div className="flex items-center gap-2 text-sm opacity-80">
+              <Mail size={16} /> {user?.email}
             </div>
-          </div>
+            <button className="btn btn-primary btn-sm" disabled={saving || !name.trim()}>
+              <Save size={16} /> Save
+            </button>
+          </form>
 
-          {/* Account Management */}
-          <div>
-            <h2 className="text-xl font-semibold mb-4">Account Management</h2>
-            <div className="bg-base-100 rounded-lg p-6 space-y-6">
-              <div>
-                <button
-                  onClick={handleLogout}
-                  className="btn btn-outline w-full sm:w-auto"
-                >
-                  Sign Out
-                </button>
-              </div>
-
-              <div className="pt-4 border-t border-base-300">
-                <h3 className="text-lg font-medium text-error mb-2">
-                  Danger Zone
-                </h3>
-                <p className="mb-3 text-sm opacity-70">
-                  Once you delete your account, there is no going back. All your
-                  data will be permanently removed.
-                </p>
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="btn btn-error btn-outline"
-                >
-                  Delete Account
-                </button>
-              </div>
-            </div>
+          <div className="border-t border-base-300 pt-6 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm opacity-70">
+              You stay signed in on this device for up to 90 days (30 days without activity).
+              To remove your account, ask the app admin.
+            </p>
+            <button className="btn btn-outline btn-sm" onClick={logout}>
+              <LogOut size={16} /> Sign out
+            </button>
           </div>
         </div>
       </div>
-
-      {/* Delete Account Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-base-100 rounded-xl max-w-md w-full p-6">
-            <div className="flex items-center text-error mb-4">
-              <AlertTriangle size={24} className="mr-2" />
-              <h3 className="text-xl font-bold">Delete Account</h3>
-            </div>
-            <p className="mb-4">
-              This action is irreversible. All your novels, chapters, and
-              profile information will be permanently deleted.
-            </p>
-            <p className="mb-6 text-sm">
-              To confirm, please type your nickname:{" "}
-              <strong>{user.nickname}</strong>
-            </p>
-            <input
-              type="text"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-error mb-4"
-              placeholder="Enter your nickname"
-              value={deleteConfirmInput}
-              onChange={(e) => setDeleteConfirmInput(e.target.value)}
-            />
-            <div className="flex justify-end space-x-3">
-              <button
-                className="btn btn-ghost"
-                onClick={() => {
-                  setShowDeleteConfirm(false);
-                  setDeleteConfirmInput("");
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-error"
-                disabled={isDeleting || deleteConfirmInput !== user.nickname}
-                onClick={handleDeleteAccount}
-              >
-                {isDeleting ? (
-                  <>
-                    <Loader size={16} className="animate-spin mr-2" />
-                    Deleting...
-                  </>
-                ) : (
-                  "Delete Account"
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
-};
-
-export default Profile;
+}

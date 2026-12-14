@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { ChevronRight, BookOpen } from "lucide-react";
 import { Book } from "lucide-react";
 import { Link } from "react-router-dom";

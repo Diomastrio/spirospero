@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Star } from "lucide-react";
 import { useUserRating, useAddRating } from "../services/ratingHooks";
 import { useUser } from "../authentication/authHooks";
@@ -8,8 +8,9 @@ const RatingStars = ({ novelId }) => {
   const { user } = useUser();
   const navigate = useNavigate();
   const [hoveredRating, setHoveredRating] = useState(0);
-  const { data: userRating } = useUserRating(novelId);
-  const { addRating, isLoading } = useAddRating();
+  const { userRating } = useUserRating(novelId, !!user);
+  const { addRating } = useAddRating();
+  const isLoading = false;
 
   const handleRatingClick = (rating) => {
     if (!user) {
